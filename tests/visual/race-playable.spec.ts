@@ -4,7 +4,7 @@ test('quick race renders visible 3D scene with racers', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('eigenracer-settings', JSON.stringify({ tutorialSeen: true }));
   });
-  await page.goto('/');
+  await page.goto('/?seed=DEADBEEF');
   await page.getByRole('button', { name: /^quick race$/i }).click();
   await page.waitForSelector('.race-canvas', { timeout: 15_000 });
 

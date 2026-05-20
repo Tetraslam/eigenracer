@@ -15,10 +15,10 @@ test.describe('Eigenracer visual harness', () => {
   });
 
   test('quick race loads 3d canvas', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/?seed=DEADBEEF');
     await page.click('text=Quick Race');
     await expect(page.locator('.race-canvas')).toBeVisible({ timeout: 10000 });
-    await page.waitForTimeout(1500);
+    await page.waitForTimeout(2500);
     await expect(page.locator('.world-info .biome')).toBeVisible();
     await expect(page).toHaveScreenshot('race-hud.png', { maxDiffPixelRatio: 0.08 });
   });

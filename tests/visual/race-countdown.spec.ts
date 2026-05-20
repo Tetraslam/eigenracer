@@ -7,7 +7,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('countdown shows grid and lit canvas', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/?seed=DEADBEEF');
   await page.getByRole('button', { name: /^quick race$/i }).click();
   await page.waitForSelector('.race-canvas', { timeout: 15_000 });
   await expect(page.locator('.countdown')).toBeVisible();

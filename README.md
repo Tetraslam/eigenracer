@@ -44,8 +44,9 @@ Join/create lobbies via WebSocket (`pnpm dev:server`). Live races sync human pos
 
 ## Playability notes (v0.1)
 
-- Camera **snaps behind your ship** at race start (scaled to track size).
-- Racers are **scaled to world size** with emissive hulls + player spotlight.
+- **Countdown grid camera** frames all ships at the start line; chase cam kicks in at GO.
+- Racers are **scaled to world size** with emissive hulls, pad rings, and a player spotlight.
 - Planet mesh replaced with ground disc (old sphere enclosed the track and hid ships).
+- Run `pnpm test:visual` — Playwright checks canvas pixels + countdown HUD.
 - **Procgen harness**: open `/?harness=procgen` to orbit-camera preview worlds and cycle seeds
 - **Custom seeds**: optional 8-char hex seed on menu/lobby — share tracks with friends
