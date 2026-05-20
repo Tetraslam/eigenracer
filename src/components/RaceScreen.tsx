@@ -1,27 +1,34 @@
 import { useEffect, useRef, useCallback } from 'react';
 import { useGameStore } from '@/store/gameStore';
+import { audioManager } from '@/game/audio/AudioManager';
+import { Minimap } from './Minimap';
 import './screens.css';
 
 export function RaceScreen() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const keysRef = useRef({ up: false, down: false, left: false, right: false, boost: false });
+  const lastCountdown = useRef(-1);
+  const wasBoosting = useRef(false);
   const { raceSnapshot, world, initRaceScene, tickRace, setPlayerInput, goToMenu } = useGameStore();
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     initRaceScene(canvas);
+    audioManager.unlock();
 
     const resize = () => {
       const parent = canvas.parentElement;
       if (parent) {
-        const store = useGameStore.getState();
-        store.scene?.resize(parent.clientWidth, parent.clientHeight);
+        useGameStore.getState().scene?.resize(parent.clientWidth, parent.clientHeight);
       }
     };
     resize();
     window.addEventListener('resize', resize);
-    return () => window.removeEventListener('resize', resize);
+    return () => {
+      window.removeEventListener('resize', resize);
+      audioManager.dispose();
+    };
   }, [initRaceScene]);
 
   useEffect(() => {
@@ -45,7 +52,37 @@ export function RaceScreen() {
     return () => cancelAnimationFrame(raf);
   }, [tickRace, setPlayerInput]);
 
+  useEffect(() => {
+    const snap = raceSnapshot;
+    if (!snap) return;
+
+    if (snap.phase === 'countdown') {
+      const n = Math.ceil(snap.countdown);
+      if (n !== lastCountdown.current && n > 0) {
+        audioManager.playCountdown(4 - n);
+        lastCountdown.current = n;
+      }
+    }
+
+    if (snap.phase === 'racing') {
+      const player = snap.racers.find((r) => r.isPlayer);
+      if (player) {
+        const speed = Math.hypot(player.velocity.x, player.velocity.y, player.velocity.z);
+        const boosting = keysRef.current.boost && player.boostEnergy > 0;
+        audioManager.updateEngine(speed, boosting);
+        if (boosting && !wasBoosting.current) audioManager.playBoost();
+        wasBoosting.current = boosting;
+      }
+    }
+
+    if (snap.phase === 'finished') {
+      audioManager.playFinish();
+      audioManager.stopEngine();
+    }
+  }, [raceSnapshot]);
+
   const onKey = useCallback((down: boolean) => (e: KeyboardEvent) => {
+    if (down) audioManager.unlock();
     const k = keysRef.current;
     switch (e.code) {
       case 'ArrowUp':
@@ -84,6 +121,11 @@ export function RaceScreen() {
   const snapshot = raceSnapshot;
   const player = snapshot?.racers.find((r) => r.isPlayer);
 
+  const setTouch = (key: keyof typeof keysRef.current, value: boolean) => {
+    audioManager.unlock();
+    keysRef.current[key] = value;
+  };
+
   return (
     <div className="screen race-screen">
       <canvas ref={canvasRef} className="race-canvas" />
@@ -91,6 +133,10 @@ export function RaceScreen() {
       <div className="hud">
         {snapshot?.phase === 'countdown' && (
           <div className="countdown">{Math.ceil(snapshot.countdown)}</div>
+        )}
+
+        {world && snapshot && (
+          <Minimap world={world} racers={snapshot.racers} />
         )}
 
         {world && (
@@ -131,6 +177,49 @@ export function RaceScreen() {
 
         <button type="button" className="btn ghost hud-exit" onClick={goToMenu}>
           Exit
+        </button>
+      </div>
+
+      <div className="touch-controls">
+        <button
+          type="button"
+          className="touch-btn steer"
+          onTouchStart={() => setTouch('left', true)}
+          onTouchEnd={() => setTouch('left', false)}
+          onMouseDown={() => setTouch('left', true)}
+          onMouseUp={() => setTouch('left', false)}
+        >
+          ◀
+        </button>
+        <button
+          type="button"
+          className="touch-btn boost"
+          onTouchStart={() => setTouch('boost', true)}
+          onTouchEnd={() => setTouch('boost', false)}
+          onMouseDown={() => setTouch('boost', true)}
+          onMouseUp={() => setTouch('boost', false)}
+        >
+          BOOST
+        </button>
+        <button
+          type="button"
+          className="touch-btn steer"
+          onTouchStart={() => setTouch('right', true)}
+          onTouchEnd={() => setTouch('right', false)}
+          onMouseDown={() => setTouch('right', true)}
+          onMouseUp={() => setTouch('right', false)}
+        >
+          ▶
+        </button>
+        <button
+          type="button"
+          className="touch-btn gas"
+          onTouchStart={() => setTouch('up', true)}
+          onTouchEnd={() => setTouch('up', false)}
+          onMouseDown={() => setTouch('up', true)}
+          onMouseUp={() => setTouch('up', false)}
+        >
+          GAS
         </button>
       </div>
     </div>

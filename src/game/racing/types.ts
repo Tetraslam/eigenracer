@@ -23,6 +23,7 @@ export interface RacerState {
   rank: number;
   boostEnergy: number;
   isPlayer: boolean;
+  lastTrackIndex: number;
 }
 
 export interface RaceConfig {

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { GeneratedWorld, ObstaclePlacement, PropPlacement } from '../procgen/types';
+import { createSkyDome } from './sky';
 
 function hexColor(hex: string): THREE.Color {
   return new THREE.Color(hex);
@@ -179,6 +180,7 @@ export class WorldScene {
     this.scene = new THREE.Scene();
     this.scene.fog = new THREE.Fog(hexColor(biome.fogColor), world.planetRadius * 0.5, world.planetRadius * 4);
     this.scene.background = new THREE.Color(biome.skyTop);
+    this.scene.add(createSkyDome(biome.skyTop, biome.skyHorizon));
 
     this.camera = new THREE.PerspectiveCamera(60, 1, 0.1, 5000);
     this.camera.position.set(0, 60, 120);
@@ -193,7 +195,8 @@ export class WorldScene {
     this.sun = new THREE.DirectionalLight(hexColor(biome.sunColor), biome.sunIntensity);
     this.sun.position.set(100, 200, 80);
     this.sun.castShadow = true;
-    this.scene.add(this.ambient, this.sun);
+    const hemi = new THREE.HemisphereLight(hexColor(biome.skyHorizon), hexColor(biome.ground), 0.45);
+    this.scene.add(this.ambient, this.sun, hemi);
 
     this.scene.add(buildPlanet(world));
     this.trackGroup = buildTrackMesh(world);

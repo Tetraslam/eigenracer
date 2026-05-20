@@ -48,8 +48,12 @@ export class RaceEngine {
 
       this.updateRanks();
 
+      const player = this.racers.find((r) => r.isPlayer);
       const allFinished = this.racers.every((r) => r.finished);
-      if (allFinished) {
+      const playerDone = player?.finished ?? false;
+      const timedOut = this.elapsed > 180;
+
+      if (allFinished || playerDone || timedOut) {
         this.phase = 'finished';
       }
     }

@@ -5,9 +5,11 @@ import './screens.css';
 export function LobbyScreen() {
   const {
     lobby,
+    playerName,
     fillWithAi,
     syncFillWithAi,
     useOnline,
+    lobbyClient,
     goToMenu,
     startRaceFromLobby,
   } = useGameStore();
@@ -17,6 +19,20 @@ export function LobbyScreen() {
   const filled = lobby.slots.filter((s) => s.kind !== 'empty').length;
   const humans = lobby.slots.filter((s) => s.kind === 'human').length;
   const expectedRacers = fillWithAi ? MAX_RACERS : humans;
+  const mySlot = lobby.slots.find((s) => s.name === playerName && s.kind === 'human');
+  const isHost = mySlot?.isHost ?? (!useOnline && lobby.hostId === 'local-player');
+  const allHumansReady = lobby.slots
+    .filter((s) => s.kind === 'human')
+    .every((s) => s.ready);
+  const isGenerating = lobby.status === 'generating';
+
+  const handleLaunch = () => {
+    if (useOnline && lobbyClient) {
+      lobbyClient.startRace();
+    } else {
+      startRaceFromLobby();
+    }
+  };
 
   return (
     <div className="screen lobby-screen">
@@ -24,15 +40,22 @@ export function LobbyScreen() {
         <button type="button" className="btn ghost" onClick={goToMenu}>
           ← Back
         </button>
-        <h2>Lobby {lobby.code} {useOnline && <span className="online-tag">ONLINE</span>}</h2>
+        <h2>
+          Lobby {lobby.code}
+          {useOnline && <span className="online-tag">ONLINE</span>}
+        </h2>
         <span className="badge">{filled} / {MAX_RACERS} slots</span>
       </header>
+
+      {isGenerating && (
+        <p className="generating-banner">Generating planetary course...</p>
+      )}
 
       <div className="lobby-grid">
         {lobby.slots.map((slot) => (
           <div
             key={slot.index}
-            className={`slot-card ${slot.kind} ${slot.isHost ? 'host' : ''}`}
+            className={`slot-card ${slot.kind} ${slot.isHost ? 'host' : ''} ${slot.ready ? 'ready' : ''}`}
           >
             <span className="slot-num">#{slot.index + 1}</span>
             {slot.kind === 'empty' ? (
@@ -43,6 +66,9 @@ export function LobbyScreen() {
                 <span className="slot-name">{slot.name}</span>
                 <span className="slot-type">{slot.kind === 'ai' ? 'AI' : 'Human'}</span>
                 {slot.isHost && <span className="host-tag">HOST</span>}
+                {slot.kind === 'human' && (
+                  <span className="ready-tag">{slot.ready ? 'READY' : '…'}</span>
+                )}
               </>
             )}
           </div>
@@ -50,18 +76,47 @@ export function LobbyScreen() {
       </div>
 
       <div className="lobby-controls">
-        <label className="toggle">
-          <input
-            type="checkbox"
-            checked={fillWithAi}
-            onChange={(e) => syncFillWithAi(e.target.checked)}
-          />
-          <span>Fill with AI ({expectedRacers} racers at start)</span>
-        </label>
+        {isHost && (
+          <label className="toggle">
+            <input
+              type="checkbox"
+              checked={fillWithAi}
+              onChange={(e) => syncFillWithAi(e.target.checked)}
+            />
+            <span>Fill with AI ({expectedRacers} racers at start)</span>
+          </label>
+        )}
 
-        <button type="button" className="btn primary large" onClick={startRaceFromLobby}>
-          Launch Race
-        </button>
+        {useOnline && mySlot && !isHost && (
+          <button
+            type="button"
+            className="btn secondary full"
+            onClick={() => lobbyClient?.toggleReady()}
+          >
+            {mySlot.ready ? 'Unready' : 'Ready Up'}
+          </button>
+        )}
+
+        {isHost && (
+          <button
+            type="button"
+            className="btn primary large"
+            onClick={handleLaunch}
+            disabled={isGenerating || (useOnline && !allHumansReady)}
+          >
+            {isGenerating ? 'Generating…' : 'Launch Race'}
+          </button>
+        )}
+
+        {!isHost && useOnline && (
+          <p className="lobby-hint">Waiting for host to launch…</p>
+        )}
+
+        {!useOnline && (
+          <button type="button" className="btn primary large" onClick={handleLaunch}>
+            Launch Race
+          </button>
+        )}
       </div>
     </div>
   );

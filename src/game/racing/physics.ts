@@ -1,10 +1,12 @@
-import type { GeneratedWorld, TrackPoint, Vec3 } from '../procgen';
+import type { GeneratedWorld, Vec3 } from '../procgen';
 import type { RacerInput, RacerState } from './types';
+import { nearestTrackIndex, updateLapProgress } from './trackProgress';
 
 const MAX_SPEED = 85;
 const BOOST_MULT = 1.55;
-const STEER_RATE = 2.8;
-const DRAG = 0.985;
+const STEER_RATE = 3.2;
+const DRAG = 0.988;
+const TRACK_GRAVITY = 12;
 
 function hypot3(v: Vec3): number {
   return Math.hypot(v.x, v.y, v.z);
@@ -18,19 +20,12 @@ function scale(v: Vec3, s: number): Vec3 {
   return { x: v.x * s, y: v.y * s, z: v.z * s };
 }
 
-function nearestTrackIndex(track: TrackPoint[], pos: Vec3): number {
-  let best = 0;
-  let bestDist = Infinity;
-  const step = Math.max(1, Math.floor(track.length / 80));
-  for (let i = 0; i < track.length; i += step) {
-    const p = track[i]!.position;
-    const d = (p.x - pos.x) ** 2 + (p.y - pos.y) ** 2 + (p.z - pos.z) ** 2;
-    if (d < bestDist) {
-      bestDist = d;
-      best = i;
-    }
-  }
-  return best;
+function lerpVec(a: Vec3, b: Vec3, t: number): Vec3 {
+  return {
+    x: a.x + (b.x - a.x) * t,
+    y: a.y + (b.y - a.y) * t,
+    z: a.z + (b.z - a.z) * t,
+  };
 }
 
 export function updateRacerPhysics(
@@ -48,11 +43,11 @@ export function updateRacerPhysics(
   let rotDiff = targetRot - racer.rotation;
   while (rotDiff > Math.PI) rotDiff -= Math.PI * 2;
   while (rotDiff < -Math.PI) rotDiff += Math.PI * 2;
-  racer.rotation += rotDiff * STEER_RATE * dt + input.steer * 1.5 * dt;
+  racer.rotation += rotDiff * STEER_RATE * dt + input.steer * 2 * dt;
 
   const speed = hypot3(racer.velocity);
   const maxSpd = MAX_SPEED * (input.boost && racer.boostEnergy > 0 ? BOOST_MULT : 1);
-  const accel = input.throttle * biome.gravity * 2.2;
+  const accel = input.throttle * TRACK_GRAVITY;
 
   if (input.boost && racer.boostEnergy > 0) {
     racer.boostEnergy = Math.max(0, racer.boostEnergy - dt * 25);
@@ -71,26 +66,23 @@ export function updateRacerPhysics(
   }
 
   racer.velocity = scale(racer.velocity, DRAG * biome.friction);
+
+  const trackCenter = point.position;
+  const pull = 1.8 * dt;
+  racer.position = lerpVec(racer.position, trackCenter, pull * 0.15);
   racer.position = add(racer.position, scale(racer.velocity, dt));
 
   const offTrack =
     Math.hypot(
-      racer.position.x - point.position.x,
-      racer.position.z - point.position.z,
-    ) > point.width * 1.2;
+      racer.position.x - trackCenter.x,
+      racer.position.z - trackCenter.z,
+    ) > point.width * 1.4;
   if (offTrack) {
-    racer.velocity = scale(racer.velocity, 0.92);
+    racer.velocity = scale(racer.velocity, 0.88);
+    racer.position = lerpVec(racer.position, trackCenter, 0.05);
   }
 
-  const progress = idx / track.length;
-  if (progress < racer.trackProgress - 0.4) {
-    racer.lap++;
-  }
-  racer.trackProgress = progress;
-
-  if (racer.lap >= world.lapCount && !racer.finished) {
-    racer.finished = true;
-  }
+  updateLapProgress(track, racer, world.lapCount);
 }
 
 export function applyObstacleForces(
@@ -111,9 +103,9 @@ export function applyObstacleForces(
 
     if (obs.kind === 'boost_gate') {
       racer.velocity = add(racer.velocity, {
-        x: (dx / dist) * -strength * 40 * dt,
+        x: (-dx / dist) * strength * 50 * dt,
         y: 0,
-        z: (dz / dist) * -strength * 40 * dt,
+        z: (-dz / dist) * strength * 50 * dt,
       });
       racer.boostEnergy = Math.min(100, racer.boostEnergy + 15);
     } else if (obs.kind === 'gravity_well') {

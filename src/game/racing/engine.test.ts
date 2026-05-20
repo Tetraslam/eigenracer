@@ -19,6 +19,7 @@ function makeRacer(id: string): RacerState {
     rank: 1,
     boostEnergy: 100,
     isPlayer: id === 'p1',
+    lastTrackIndex: 0,
   };
 }
 

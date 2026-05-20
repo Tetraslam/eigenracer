@@ -67,6 +67,7 @@ function buildRacersFromLobby(lobby: LobbyState, world: GeneratedWorld): RacerSt
       rank: 1,
       boostEnergy: 100,
       isPlayer: slot.playerId === 'local-player' || slot.isHost,
+      lastTrackIndex: 0,
     });
   }
 
@@ -128,7 +129,12 @@ export const useGameStore = create<GameStore>((set, get) => ({
     set({ screen: 'lobby', lobby, error: null });
   },
 
-  setLobby: (lobby) => set({ lobby }),
+  setLobby: (lobby) => {
+    set({ lobby, fillWithAi: lobby.settings.fillWithAi });
+    if (lobby.status === 'racing' && lobby.worldSeed != null && get().screen === 'lobby') {
+      queueMicrotask(() => get().startRaceFromLobby());
+    }
+  },
 
   startRaceFromLobby: () => {
     const { lobby, fillWithAi, playerName, playerColor, useOnline } = get();
