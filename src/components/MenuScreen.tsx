@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useGameStore } from '@/store/gameStore';
+import { useSettingsStore } from '@/store/settingsStore';
 import { OnlineLobbyPanel } from './OnlineLobbyPanel';
 import './screens.css';
 
@@ -17,6 +18,7 @@ export function MenuScreen() {
     startOfflineLobby,
   } = useGameStore();
   const [showOnline, setShowOnline] = useState(false);
+  const { muted, toggleMuted } = useSettingsStore();
 
   return (
     <div className="screen menu-screen">
@@ -60,6 +62,11 @@ export function MenuScreen() {
             onChange={(e) => setFillWithAi(e.target.checked)}
           />
           <span>Fill empty slots with AI racers</span>
+        </label>
+
+        <label className="toggle">
+          <input type="checkbox" checked={muted} onChange={() => toggleMuted()} />
+          <span>Mute audio</span>
         </label>
 
         <div className="btn-row">

@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import type { GeneratedWorld, ObstaclePlacement, PropPlacement } from '../procgen/types';
+import { animateCelestials, buildCelestials } from './celestials';
+import { RacerTrails } from './RacerTrails';
 import { createSkyDome } from './sky';
 
 function hexColor(hex: string): THREE.Color {
@@ -172,7 +174,10 @@ export class WorldScene {
   private sun: THREE.DirectionalLight;
   private ambient: THREE.AmbientLight;
   private trackGroup: THREE.Group;
+  private celestialGroup: THREE.Group;
+  private trails: RacerTrails;
   private racerMeshes = new Map<string, THREE.Group>();
+  private racerColors = new Map<string, string>();
 
   constructor(canvas: HTMLCanvasElement, world: GeneratedWorld) {
     const biome = world.biome;
@@ -203,6 +208,9 @@ export class WorldScene {
     this.scene.add(this.trackGroup);
     this.scene.add(buildObstacles(world));
     this.scene.add(buildProps(world));
+    this.celestialGroup = buildCelestials(world);
+    this.scene.add(this.celestialGroup);
+    this.trails = new RacerTrails(this.scene);
 
     const particleGeo = new THREE.BufferGeometry();
     const count = 800;
@@ -257,14 +265,24 @@ export class WorldScene {
     group.add(body, cockpit, glow);
     this.scene.add(group);
     this.racerMeshes.set(id, group);
+    this.racerColors.set(id, color);
+    this.trails.ensure(id, color);
     return group;
   }
 
-  updateRacer(id: string, x: number, y: number, z: number, rotation: number): void {
+  updateRacer(
+    id: string,
+    x: number,
+    y: number,
+    z: number,
+    rotation: number,
+    speed = 0,
+  ): void {
     const mesh = this.racerMeshes.get(id);
     if (!mesh) return;
     mesh.position.set(x, y, z);
     mesh.rotation.y = rotation;
+    this.trails.update(id, x, y, z, speed);
   }
 
   followRacer(x: number, y: number, z: number, rotation: number, dt: number): void {
@@ -286,12 +304,15 @@ export class WorldScene {
 
   render(dt: number): void {
     this.particles.rotation.y += dt * 0.05;
+    animateCelestials(this.celestialGroup, dt);
     this.renderer.render(this.scene, this.camera);
   }
 
   dispose(): void {
+    this.trails.dispose();
     this.renderer.dispose();
     this.racerMeshes.forEach((m) => this.scene.remove(m));
     this.racerMeshes.clear();
+    this.racerColors.clear();
   }
 }

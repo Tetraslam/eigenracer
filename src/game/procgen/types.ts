@@ -20,6 +20,26 @@ export type TrackTopology =
   | 'switchback'
   | 'orbital_loop';
 
+export type WeatherId =
+  | 'clear'
+  | 'meteor_shower'
+  | 'aurora_storm'
+  | 'toxic_haze'
+  | 'solar_flare'
+  | 'void_rain'
+  | 'dust_storm'
+  | 'ice_crystals'
+  | 'neon_downpour'
+  | 'gravity_surge';
+
+export interface CelestialBody {
+  kind: 'moon' | 'ring' | 'twin_sun' | 'nebula';
+  color: string;
+  scale: number;
+  orbitSpeed: number;
+  tilt: number;
+}
+
 export type ObstacleKind =
   | 'crystal_spire'
   | 'meteor_field'
@@ -85,6 +105,8 @@ export interface GeneratedWorld {
   seed: number;
   seedLabel: string;
   biome: BiomePalette;
+  weather: WeatherId;
+  celestials: CelestialBody[];
   topology: TrackTopology;
   planetRadius: number;
   trackLength: number;

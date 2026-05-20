@@ -21,6 +21,8 @@ interface GameStore {
   useOnline: boolean;
   lobbyClient: LobbyClient | null;
   error: string | null;
+  paused: boolean;
+  lastRaceSeed: number | null;
 
   setPlayerName: (name: string) => void;
   setPlayerColor: (color: string) => void;
@@ -39,6 +41,8 @@ interface GameStore {
   tickRace: (dt: number) => void;
   setPlayerInput: (throttle: number, steer: number, boost: boolean) => void;
   cleanupRace: () => void;
+  togglePause: () => void;
+  startRematch: () => void;
 }
 
 function buildRacersFromLobby(lobby: LobbyState, world: GeneratedWorld): RacerState[] {
@@ -92,6 +96,8 @@ export const useGameStore = create<GameStore>((set, get) => ({
   useOnline: false,
   lobbyClient: null,
   error: null,
+  paused: false,
+  lastRaceSeed: null,
 
   setPlayerName: (name) => set({ playerName: name }),
   setPlayerColor: (color) => set({ playerColor: color }),
@@ -156,7 +162,41 @@ export const useGameStore = create<GameStore>((set, get) => ({
       countdownSeconds: 3,
     });
 
-    set({ screen: 'race', world, engine, raceSnapshot: engine.tick(0) });
+    set({
+      screen: 'race',
+      world,
+      engine,
+      raceSnapshot: engine.tick(0),
+      paused: false,
+      lastRaceSeed: world.seed,
+    });
+  },
+
+  togglePause: () => set((s) => ({ paused: !s.paused })),
+
+  startRematch: () => {
+    const { lastRaceSeed, playerName, playerColor, fillWithAi } = get();
+    if (lastRaceSeed == null) {
+      get().startQuickRace();
+      return;
+    }
+    const lobby = createOfflineLobby(playerName, playerColor, fillWithAi);
+    const world = generateWorld({ seed: lastRaceSeed, maxRacers: 8 });
+    const racers = buildRacersFromLobby(lobby, world);
+    const engine = new RaceEngine(world, racers, {
+      lapCount: world.lapCount,
+      maxRacers: 8,
+      countdownSeconds: 3,
+    });
+    set({
+      screen: 'race',
+      lobby,
+      world,
+      engine,
+      raceSnapshot: engine.tick(0),
+      paused: false,
+      lastRaceSeed: world.seed,
+    });
   },
 
   startQuickRace: () => {
@@ -169,7 +209,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
       maxRacers: 8,
       countdownSeconds: 3,
     });
-    set({ screen: 'race', lobby, world, engine, raceSnapshot: engine.tick(0) });
+    set({ screen: 'race', lobby, world, engine, raceSnapshot: engine.tick(0), paused: false, lastRaceSeed: world.seed });
   },
 
   initRaceScene: (canvas) => {
@@ -188,8 +228,8 @@ export const useGameStore = create<GameStore>((set, get) => ({
   },
 
   tickRace: (dt) => {
-    const { engine, scene } = get();
-    if (!engine || !scene) return;
+    const { engine, scene, paused } = get();
+    if (!engine || !scene || paused) return;
 
     const snapshot = get().raceSnapshot;
     if (!snapshot) return;
@@ -207,7 +247,15 @@ export const useGameStore = create<GameStore>((set, get) => ({
     const player = next.racers.find((r) => r.isPlayer);
 
     for (const racer of next.racers) {
-      scene.updateRacer(racer.id, racer.position.x, racer.position.y, racer.position.z, racer.rotation);
+      const speed = Math.hypot(racer.velocity.x, racer.velocity.y, racer.velocity.z);
+      scene.updateRacer(
+        racer.id,
+        racer.position.x,
+        racer.position.y,
+        racer.position.z,
+        racer.rotation,
+        speed,
+      );
     }
 
     if (player) {
@@ -233,6 +281,6 @@ export const useGameStore = create<GameStore>((set, get) => ({
   cleanupRace: () => {
     const { scene } = get();
     scene?.dispose();
-    set({ scene: null, engine: null, world: null, raceSnapshot: null });
+    set({ scene: null, engine: null, world: null, raceSnapshot: null, paused: false });
   },
 }));

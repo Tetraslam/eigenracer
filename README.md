@@ -26,9 +26,9 @@ pnpm build
 
 ## Features
 
-- **Procedural worlds**: Every race calls `generateWorld()` fresh — biomes, topology, obstacles, props, track spline. 10 biomes × 8 topologies × varied params.
+- **Procedural worlds**: Every race calls `generateWorld()` fresh — biomes, weather (10 types), orbiting celestials, topology, obstacles, props, track spline. 10 biomes × 8 topologies × varied params.
 - **Lobby**: Up to 8 slots; host toggles “fill with AI”; humans-only races supported.
-- **Racing**: WASD/arrows + Space boost; touch controls on mobile; procedural engine audio; minimap; lap tracking and leaderboard HUD.
+- **Racing**: WASD/arrows + Space boost; Esc pause; touch controls; speed trails; procedural audio (mutable); minimap; rematch same seed from results.
 
 ## Multiplayer
 

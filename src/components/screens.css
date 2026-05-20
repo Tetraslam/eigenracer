@@ -532,6 +532,51 @@
   opacity: 0.5;
 }
 
+.pause-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 20;
+  pointer-events: auto;
+}
+
+.pause-dim {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  z-index: 15;
+  pointer-events: none;
+}
+
+.pause-panel {
+  background: rgba(10, 10, 30, 0.95);
+  border: 1px solid rgba(0, 245, 255, 0.4);
+  border-radius: 12px;
+  padding: 2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 260px;
+  text-align: center;
+}
+
+.pause-panel h2 {
+  font-family: 'Orbitron', sans-serif;
+  letter-spacing: 0.15em;
+}
+
+.pause-hint {
+  font-size: 0.8rem;
+  opacity: 0.4;
+}
+
+.results-time {
+  opacity: 0.7;
+  margin-bottom: 0.5rem;
+}
+
 /* Results */
 .results-screen {
   justify-content: center;

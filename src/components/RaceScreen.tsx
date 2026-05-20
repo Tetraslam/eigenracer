@@ -2,6 +2,7 @@ import { useEffect, useRef, useCallback } from 'react';
 import { useGameStore } from '@/store/gameStore';
 import { audioManager } from '@/game/audio/AudioManager';
 import { Minimap } from './Minimap';
+import { PauseOverlay } from './PauseOverlay';
 import './screens.css';
 
 export function RaceScreen() {
@@ -9,7 +10,8 @@ export function RaceScreen() {
   const keysRef = useRef({ up: false, down: false, left: false, right: false, boost: false });
   const lastCountdown = useRef(-1);
   const wasBoosting = useRef(false);
-  const { raceSnapshot, world, initRaceScene, tickRace, setPlayerInput, goToMenu } = useGameStore();
+  const { raceSnapshot, world, initRaceScene, tickRace, setPlayerInput, goToMenu, togglePause, paused } =
+    useGameStore();
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -104,8 +106,11 @@ export function RaceScreen() {
       case 'Space':
         k.boost = down;
         break;
+      case 'Escape':
+        if (down) togglePause();
+        break;
     }
-  }, []);
+  }, [togglePause]);
 
   useEffect(() => {
     const down = onKey(true);
@@ -179,6 +184,10 @@ export function RaceScreen() {
           Exit
         </button>
       </div>
+
+      <PauseOverlay />
+
+      {paused && <div className="pause-dim" />}
 
       <div className="touch-controls">
         <button
