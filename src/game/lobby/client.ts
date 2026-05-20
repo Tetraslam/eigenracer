@@ -1,3 +1,4 @@
+import type { RaceUpdatePayload } from './raceSync';
 import type { LobbyMessage, LobbyState, LocalPlayer } from './types';
 
 type MessageHandler = (msg: LobbyMessage) => void;
@@ -75,6 +76,14 @@ export class LobbyClient {
 
   startRace(): void {
     this.send({ type: 'lobby:start' });
+  }
+
+  sendRaceUpdate(payload: RaceUpdatePayload): void {
+    this.send({ type: 'race:update', payload });
+  }
+
+  sendRaceInput(throttle: number, steer: number, boost: boolean): void {
+    this.send({ type: 'race:input', payload: { throttle, steer, boost } });
   }
 
   leave(): void {

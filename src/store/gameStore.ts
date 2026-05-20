@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { generateWorld, type GeneratedWorld } from '@/game/procgen';
 import { createOfflineLobby, type LobbyClient } from '@/game/lobby/client';
+import { lerpNetState, type RacerNetState, type RaceSyncPayload } from '@/game/lobby/raceSync';
 import type { LobbyState } from '@/game/lobby/types';
 import { RaceEngine, computeAiInput, createAiName } from '@/game/racing';
 import type { RacerState, RaceSnapshot } from '@/game/racing';
@@ -23,6 +24,9 @@ interface GameStore {
   error: string | null;
   paused: boolean;
   lastRaceSeed: number | null;
+  localPlayerId: string;
+  remoteRacers: Map<string, RacerNetState>;
+  netSendAccumulator: number;
 
   setPlayerName: (name: string) => void;
   setPlayerColor: (color: string) => void;
@@ -43,9 +47,15 @@ interface GameStore {
   cleanupRace: () => void;
   togglePause: () => void;
   startRematch: () => void;
+  applyRaceSync: (payload: RaceSyncPayload) => void;
+  bindLobbyClient: (client: LobbyClient) => void;
 }
 
-function buildRacersFromLobby(lobby: LobbyState, world: GeneratedWorld): RacerState[] {
+function buildRacersFromLobby(
+  lobby: LobbyState,
+  world: GeneratedWorld,
+  localPlayerId: string,
+): RacerState[] {
   const racers: RacerState[] = [];
   const usedNames = new Set<string>();
   let aiIndex = 0;
@@ -70,17 +80,29 @@ function buildRacersFromLobby(lobby: LobbyState, world: GeneratedWorld): RacerSt
       finishTime: null,
       rank: 1,
       boostEnergy: 100,
-      isPlayer: slot.playerId === 'local-player' || slot.isHost,
+      isPlayer: slot.playerId === localPlayerId,
       lastTrackIndex: 0,
     });
   }
 
-  if (racers.length > 0) {
-    racers[0]!.isPlayer = true;
-    for (let i = 1; i < racers.length; i++) racers[i]!.isPlayer = false;
-  }
-
   return racers;
+}
+
+function racerToNetState(r: RacerState): RacerNetState {
+  return {
+    id: r.id,
+    x: r.position.x,
+    y: r.position.y,
+    z: r.position.z,
+    rot: r.rotation,
+    vx: r.velocity.x,
+    vy: r.velocity.y,
+    vz: r.velocity.z,
+    lap: r.lap,
+    progress: r.trackProgress,
+    rank: r.rank,
+    finished: r.finished,
+  };
 }
 
 export const useGameStore = create<GameStore>((set, get) => ({
@@ -98,6 +120,9 @@ export const useGameStore = create<GameStore>((set, get) => ({
   error: null,
   paused: false,
   lastRaceSeed: null,
+  localPlayerId: 'local-player',
+  remoteRacers: new Map(),
+  netSendAccumulator: 0,
 
   setPlayerName: (name) => set({ playerName: name }),
   setPlayerColor: (color) => set({ playerColor: color }),
@@ -136,10 +161,28 @@ export const useGameStore = create<GameStore>((set, get) => ({
   },
 
   setLobby: (lobby) => {
-    set({ lobby, fillWithAi: lobby.settings.fillWithAi });
+    const { playerName } = get();
+    const mySlot = lobby.slots.find((s) => s.kind === 'human' && s.name === playerName);
+    const localPlayerId = mySlot?.playerId ?? 'local-player';
+    set({ lobby, fillWithAi: lobby.settings.fillWithAi, localPlayerId });
     if (lobby.status === 'racing' && lobby.worldSeed != null && get().screen === 'lobby') {
       queueMicrotask(() => get().startRaceFromLobby());
     }
+  },
+
+  bindLobbyClient: (client) => {
+    client.onMessage((msg) => {
+      if (msg.type === 'race:sync') get().applyRaceSync(msg.payload);
+    });
+  },
+
+  applyRaceSync: (payload) => {
+    const { localPlayerId } = get();
+    const remote = new Map<string, RacerNetState>();
+    for (const r of payload.racers) {
+      if (r.id !== localPlayerId) remote.set(r.id, r);
+    }
+    set({ remoteRacers: remote });
   },
 
   startRaceFromLobby: () => {
@@ -155,7 +198,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
     const world = generateWorld({ seed, maxRacers: 8 });
     if (activeLobby.settings.lapCount) world.lapCount = activeLobby.settings.lapCount;
 
-    const racers = buildRacersFromLobby(activeLobby, world);
+    const racers = buildRacersFromLobby(activeLobby, world, get().localPlayerId);
     const engine = new RaceEngine(world, racers, {
       lapCount: world.lapCount,
       maxRacers: 8,
@@ -169,6 +212,8 @@ export const useGameStore = create<GameStore>((set, get) => ({
       raceSnapshot: engine.tick(0),
       paused: false,
       lastRaceSeed: world.seed,
+      remoteRacers: new Map(),
+      netSendAccumulator: 0,
     });
   },
 
@@ -182,7 +227,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
     }
     const lobby = createOfflineLobby(playerName, playerColor, fillWithAi);
     const world = generateWorld({ seed: lastRaceSeed, maxRacers: 8 });
-    const racers = buildRacersFromLobby(lobby, world);
+    const racers = buildRacersFromLobby(lobby, world, get().localPlayerId);
     const engine = new RaceEngine(world, racers, {
       lapCount: world.lapCount,
       maxRacers: 8,
@@ -196,6 +241,8 @@ export const useGameStore = create<GameStore>((set, get) => ({
       raceSnapshot: engine.tick(0),
       paused: false,
       lastRaceSeed: world.seed,
+      remoteRacers: new Map(),
+      netSendAccumulator: 0,
     });
   },
 
@@ -203,13 +250,24 @@ export const useGameStore = create<GameStore>((set, get) => ({
     const { playerName, playerColor, fillWithAi } = get();
     const lobby = createOfflineLobby(playerName, playerColor, fillWithAi);
     const world = generateWorld({ maxRacers: 8 });
-    const racers = buildRacersFromLobby(lobby, world);
+    const racers = buildRacersFromLobby(lobby, world, 'local-player');
     const engine = new RaceEngine(world, racers, {
       lapCount: world.lapCount,
       maxRacers: 8,
       countdownSeconds: 3,
     });
-    set({ screen: 'race', lobby, world, engine, raceSnapshot: engine.tick(0), paused: false, lastRaceSeed: world.seed });
+    set({
+      screen: 'race',
+      lobby,
+      world,
+      engine,
+      raceSnapshot: engine.tick(0),
+      paused: false,
+      lastRaceSeed: world.seed,
+      localPlayerId: 'local-player',
+      remoteRacers: new Map(),
+      netSendAccumulator: 0,
+    });
   },
 
   initRaceScene: (canvas) => {
@@ -228,14 +286,20 @@ export const useGameStore = create<GameStore>((set, get) => ({
   },
 
   tickRace: (dt) => {
-    const { engine, scene, paused } = get();
+    const { engine, scene, paused, useOnline, lobbyClient, localPlayerId, remoteRacers } = get();
     if (!engine || !scene || paused) return;
 
     const snapshot = get().raceSnapshot;
     if (!snapshot) return;
 
+    const remoteIds = useOnline
+      ? snapshot.racers.filter((r) => r.kind === 'human' && r.id !== localPlayerId).map((r) => r.id)
+      : [];
+    engine.setExcludedIds(remoteIds);
+
     if (snapshot.phase === 'racing') {
       for (const racer of snapshot.racers) {
+        if (remoteIds.includes(racer.id)) continue;
         if (racer.kind === 'ai' && !racer.finished) {
           const skill = 0.5 + Math.random() * 0.4;
           engine.setInput(racer.id, computeAiInput(racer, engine.getWorld(), skill));
@@ -245,6 +309,37 @@ export const useGameStore = create<GameStore>((set, get) => ({
 
     const next = engine.tick(dt);
     const player = next.racers.find((r) => r.isPlayer);
+
+    if (useOnline && lobbyClient && player && snapshot.phase === 'racing') {
+      let acc = get().netSendAccumulator + dt;
+      if (acc >= 0.066) {
+        lobbyClient.sendRaceUpdate({ racer: racerToNetState(player) });
+        acc = 0;
+      }
+      set({ netSendAccumulator: acc });
+
+      for (const racer of next.racers) {
+        if (racer.kind === 'human' && racer.id !== localPlayerId) {
+          const net = remoteRacers.get(racer.id);
+          if (net) {
+            const proxy = {
+              x: racer.position.x,
+              y: racer.position.y,
+              z: racer.position.z,
+              rot: racer.rotation,
+            };
+            lerpNetState(proxy, net, 0.35);
+            racer.position = { x: proxy.x, y: proxy.y, z: proxy.z };
+            racer.rotation = proxy.rot;
+            racer.lap = net.lap;
+            racer.trackProgress = net.progress;
+            racer.rank = net.rank;
+            racer.finished = net.finished;
+            racer.velocity = { x: net.vx, y: net.vy, z: net.vz };
+          }
+        }
+      }
+    }
 
     for (const racer of next.racers) {
       const speed = Math.hypot(racer.velocity.x, racer.velocity.y, racer.velocity.z);
@@ -281,6 +376,13 @@ export const useGameStore = create<GameStore>((set, get) => ({
   cleanupRace: () => {
     const { scene } = get();
     scene?.dispose();
-    set({ scene: null, engine: null, world: null, raceSnapshot: null, paused: false });
+    set({
+      scene: null,
+      engine: null,
+      world: null,
+      raceSnapshot: null,
+      paused: false,
+      remoteRacers: new Map(),
+    });
   },
 }));

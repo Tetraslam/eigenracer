@@ -41,7 +41,8 @@ export type LobbyMessage =
   | { type: 'lobby:leave' }
   | { type: 'lobby:error'; payload: { message: string } }
   | { type: 'race:input'; payload: { throttle: number; steer: number; boost: boolean } }
-  | { type: 'race:sync'; payload: unknown };
+  | { type: 'race:update'; payload: import('./raceSync').RaceUpdatePayload }
+  | { type: 'race:sync'; payload: import('./raceSync').RaceSyncPayload };
 
 export interface LocalPlayer {
   id: string;

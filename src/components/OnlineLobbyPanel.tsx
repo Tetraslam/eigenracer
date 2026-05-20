@@ -24,6 +24,8 @@ export function OnlineLobbyPanel({ onClose }: { onClose: () => void }) {
     const c = new LobbyClient(WS_URL);
     setClient(c);
     useGameStore.getState().setLobbyClient(c);
+    useGameStore.getState().bindLobbyClient(c);
+
     const unsub = c.onMessage((msg) => {
       if (msg.type === 'lobby:state') {
         setLobby(msg.payload);

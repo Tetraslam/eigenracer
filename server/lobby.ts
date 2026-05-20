@@ -1,6 +1,8 @@
 import { WebSocket } from 'ws';
+import type { RaceSyncPayload, RaceUpdatePayload } from '../src/game/lobby/raceSync';
 import type { LobbyMessage, LobbySettings, LobbySlot, LobbyState } from '../src/game/lobby/types';
 import { MAX_RACERS } from '../src/game/lobby/types';
+import { generateLobbyCode } from './codes';
 
 const AI_COLORS = ['#ff4466', '#44ff88', '#4488ff', '#ffcc44', '#ff44ff', '#44ffff', '#ff8844', '#88ff44'];
 
@@ -24,13 +26,6 @@ function emptySlots(): LobbySlot[] {
   }));
 }
 
-function generateCode(): string {
-  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  let code = '';
-  for (let i = 0; i < 6; i++) code += chars[Math.floor(Math.random() * chars.length)];
-  return code;
-}
-
 function uid(): string {
   return Math.random().toString(36).slice(2, 12);
 }
@@ -39,6 +34,7 @@ export class LobbyServer {
   private lobbies = new Map<string, LobbyState>();
   private codeIndex = new Map<string, string>();
   private players = new Map<string, ConnectedPlayer>();
+  private raceStates = new Map<string, RaceSyncPayload>();
 
   handleConnection(ws: WebSocket): void {
     const playerId = uid();
@@ -86,6 +82,35 @@ export class LobbyServer {
       case 'lobby:leave':
         this.handleLeave(playerId);
         break;
+      case 'race:update':
+        this.handleRaceUpdate(playerId, msg.payload);
+        break;
+    }
+  }
+
+  private handleRaceUpdate(playerId: string, payload: RaceUpdatePayload): void {
+    const lobby = this.getLobbyForPlayer(playerId);
+    if (!lobby || lobby.status !== 'racing') return;
+
+    let sync = this.raceStates.get(lobby.id);
+    if (!sync) {
+      sync = { serverTime: Date.now(), racers: [] };
+      this.raceStates.set(lobby.id, sync);
+    }
+
+    sync.serverTime = Date.now();
+    const idx = sync.racers.findIndex((r) => r.id === payload.racer.id);
+    if (idx >= 0) sync.racers[idx] = payload.racer;
+    else sync.racers.push(payload.racer);
+
+    this.broadcastRaceSync(lobby.id, sync);
+  }
+
+  private broadcastRaceSync(lobbyId: string, payload: RaceSyncPayload): void {
+    for (const player of this.players.values()) {
+      if (player.lobbyId === lobbyId) {
+        this.send(player.ws, { type: 'race:sync', payload });
+      }
     }
   }
 
@@ -94,8 +119,8 @@ export class LobbyServer {
     if (!player) return;
 
     const lobbyId = uid();
-    let code = generateCode();
-    while (this.codeIndex.has(code)) code = generateCode();
+    let code = generateLobbyCode();
+    while (this.codeIndex.has(code)) code = generateLobbyCode();
 
     const slots = emptySlots();
     slots[0] = {
@@ -204,6 +229,8 @@ export class LobbyServer {
       ? parseInt(lobby.settings.seed, 16) || Date.now()
       : (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0;
 
+    this.raceStates.set(lobby.id, { serverTime: Date.now(), racers: [] });
+
     setTimeout(() => {
       lobby.status = 'racing';
       this.broadcastLobby(lobby.id);
@@ -234,6 +261,7 @@ export class LobbyServer {
       } else {
         this.lobbies.delete(lobby.id);
         this.codeIndex.delete(lobby.code);
+        this.raceStates.delete(lobby.id);
         return;
       }
     }

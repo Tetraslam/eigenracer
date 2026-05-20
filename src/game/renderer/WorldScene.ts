@@ -2,7 +2,9 @@ import * as THREE from 'three';
 import type { GeneratedWorld, ObstaclePlacement, PropPlacement } from '../procgen/types';
 import { animateCelestials, buildCelestials } from './celestials';
 import { RacerTrails } from './RacerTrails';
+import { createComposer } from './postfx';
 import { createSkyDome } from './sky';
+import type { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 
 function hexColor(hex: string): THREE.Color {
   return new THREE.Color(hex);
@@ -176,6 +178,7 @@ export class WorldScene {
   private trackGroup: THREE.Group;
   private celestialGroup: THREE.Group;
   private trails: RacerTrails;
+  private composer: EffectComposer;
   private racerMeshes = new Map<string, THREE.Group>();
   private racerColors = new Map<string, string>();
 
@@ -226,43 +229,57 @@ export class WorldScene {
     });
     this.particles = new THREE.Points(particleGeo, particleMat);
     this.scene.add(this.particles);
+
+    this.composer = createComposer(this.renderer, this.scene, this.camera, canvas.clientWidth, canvas.clientHeight);
   }
 
   createRacerMesh(id: string, color: string): THREE.Group {
     const group = new THREE.Group();
-    const body = new THREE.Mesh(
-      new THREE.BoxGeometry(2.5, 0.8, 4.5),
-      new THREE.MeshStandardMaterial({
-        color: new THREE.Color(color),
-        metalness: 0.7,
-        roughness: 0.2,
-        emissive: new THREE.Color(color),
-        emissiveIntensity: 0.3,
-      }),
-    );
-    body.position.y = 0.6;
-    body.castShadow = true;
+    const c = new THREE.Color(color);
+    const hullMat = new THREE.MeshStandardMaterial({
+      color: c,
+      metalness: 0.85,
+      roughness: 0.15,
+      emissive: c,
+      emissiveIntensity: 0.35,
+    });
+
+    const fuselage = new THREE.Mesh(new THREE.CapsuleGeometry(0.9, 3.2, 6, 12), hullMat);
+    fuselage.rotation.x = Math.PI / 2;
+    fuselage.position.y = 0.8;
+    fuselage.castShadow = true;
+
+    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.7, 1.6, 8), hullMat);
+    nose.rotation.x = -Math.PI / 2;
+    nose.position.set(0, 0.85, 2.4);
+
+    const wingMat = hullMat.clone();
+    const wing = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.12, 1.2), wingMat);
+    wing.position.set(0, 0.75, 0);
+
+    const fin = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.1, 0.9), wingMat);
+    fin.position.set(0, 1.2, -1.8);
 
     const cockpit = new THREE.Mesh(
-      new THREE.SphereGeometry(0.6, 16, 16),
+      new THREE.SphereGeometry(0.55, 12, 12),
       new THREE.MeshStandardMaterial({
-        color: 0xffffff,
-        metalness: 0.9,
-        roughness: 0.1,
+        color: 0xeeffff,
+        metalness: 1,
+        roughness: 0,
         transparent: true,
-        opacity: 0.7,
+        opacity: 0.75,
       }),
     );
-    cockpit.position.set(0, 1.1, -0.3);
+    cockpit.position.set(0, 1.15, 0.6);
 
     const glow = new THREE.Mesh(
-      new THREE.TorusGeometry(1.2, 0.08, 8, 32),
-      new THREE.MeshBasicMaterial({ color: new THREE.Color(color), transparent: true, opacity: 0.8 }),
+      new THREE.TorusGeometry(1.4, 0.06, 8, 32),
+      new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.85 }),
     );
     glow.rotation.x = Math.PI / 2;
-    glow.position.y = 0.2;
+    glow.position.y = 0.25;
 
-    group.add(body, cockpit, glow);
+    group.add(fuselage, nose, wing, fin, cockpit, glow);
     this.scene.add(group);
     this.racerMeshes.set(id, group);
     this.racerColors.set(id, color);
@@ -300,16 +317,18 @@ export class WorldScene {
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(width, height);
+    this.composer.setSize(width, height);
   }
 
   render(dt: number): void {
     this.particles.rotation.y += dt * 0.05;
     animateCelestials(this.celestialGroup, dt);
-    this.renderer.render(this.scene, this.camera);
+    this.composer.render();
   }
 
   dispose(): void {
     this.trails.dispose();
+    this.composer.dispose();
     this.renderer.dispose();
     this.racerMeshes.forEach((m) => this.scene.remove(m));
     this.racerMeshes.clear();

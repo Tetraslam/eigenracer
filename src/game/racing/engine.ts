@@ -8,7 +8,12 @@ export class RaceEngine {
   private countdown: number;
   private racers: RacerState[] = [];
   private inputs = new Map<string, RacerInput>();
+  private excluded = new Set<string>();
   private world: GeneratedWorld;
+
+  setExcludedIds(ids: string[]): void {
+    this.excluded = new Set(ids);
+  }
   constructor(world: GeneratedWorld, racers: RacerState[], config: RaceConfig) {
     this.world = world;
     this.racers = racers;
@@ -40,7 +45,7 @@ export class RaceEngine {
 
     if (this.phase === 'racing') {
       for (const racer of this.racers) {
-        if (racer.finished) continue;
+        if (racer.finished || this.excluded.has(racer.id)) continue;
         const input = this.inputs.get(racer.id) ?? { throttle: 0, steer: 0, boost: false };
         updateRacerPhysics(racer, input, this.world, dt);
         applyObstacleForces(racer, this.world, dt);

@@ -32,7 +32,7 @@ pnpm build
 
 ## Multiplayer
 
-Join/create lobbies via WebSocket (`pnpm dev:server`). Client proxies `/ws` → `:3847` in dev.
+Join/create lobbies via WebSocket (`pnpm dev:server`). Live races sync human positions at ~15 Hz via `race:update` / `race:sync`. Bloom post-processing on track visuals.
 
 ## Testing
 
