@@ -48,5 +48,12 @@ Join/create lobbies via WebSocket (`pnpm dev:server`). Live races sync human pos
 - Racers are **scaled to world size** with emissive hulls, pad rings, and a player spotlight.
 - Planet mesh replaced with ground disc (old sphere enclosed the track and hid ships).
 - Run `pnpm test:visual` — Playwright checks canvas pixels + countdown HUD.
+
+### Still can't see ships?
+
+1. Hard refresh the page (`Ctrl+Shift+R`).
+2. Confirm you're on latest code: `git log -1 --oneline` should include playability fixes.
+3. Try a fixed seed: `http://localhost:5173/?seed=DEADBEEF`
+4. Check browser console for WebGL errors.
 - **Procgen harness**: open `/?harness=procgen` to orbit-camera preview worlds and cycle seeds
 - **Custom seeds**: optional 8-char hex seed on menu/lobby — share tracks with friends

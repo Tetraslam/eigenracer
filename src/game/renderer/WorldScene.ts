@@ -32,7 +32,7 @@ function buildTrackMesh(world: GeneratedWorld): THREE.Group {
     metalness: 0.55,
     roughness: 0.25,
     emissive: hexColor(biome.trackEdge),
-    emissiveIntensity: 0.12,
+    emissiveIntensity: 0.35,
   });
 
   const tube = new THREE.Mesh(
@@ -289,7 +289,11 @@ export class WorldScene {
     this.particles = new THREE.Points(particleGeo, particleMat);
     this.scene.add(this.particles);
 
-    this.composer = createComposer(this.renderer, this.scene, this.camera, canvas.clientWidth, canvas.clientHeight);
+    const parent = canvas.parentElement;
+    const initW = Math.max(canvas.clientWidth, parent?.clientWidth ?? 0, 320);
+    const initH = Math.max(canvas.clientHeight, parent?.clientHeight ?? 0, 240);
+    this.renderer.setSize(initW, initH);
+    this.composer = createComposer(this.renderer, this.scene, this.camera, initW, initH);
   }
 
   createRacerMesh(id: string, color: string, isPlayer = false): THREE.Group {
