@@ -775,6 +775,45 @@
   opacity: 0.6;
 }
 
+.stats-screen {
+  padding: 1.5rem;
+  align-items: center;
+}
+
+.stats-list {
+  list-style: none;
+  width: 100%;
+  max-width: 480px;
+}
+
+.stats-row {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.stats-seed {
+  font-family: 'Orbitron', sans-serif;
+  color: #00f5ff;
+  min-width: 100px;
+}
+
+.stats-time {
+  flex: 1;
+  font-weight: 600;
+}
+
+.btn.small {
+  padding: 0.35rem 0.7rem;
+  font-size: 0.7rem;
+}
+
+.btn.ghost.full {
+  width: 100%;
+}
+
 /* Results */
 .results-screen {
   justify-content: center;

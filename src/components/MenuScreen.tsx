@@ -20,6 +20,7 @@ export function MenuScreen() {
     setCustomSeed,
     startQuickRace,
     startOfflineLobby,
+    openStats,
   } = useGameStore();
   const [showOnline, setShowOnline] = useState(false);
   const { muted, toggleMuted } = useSettingsStore();
@@ -95,6 +96,10 @@ export function MenuScreen() {
 
         <button type="button" className="btn secondary full" onClick={() => setShowOnline(true)}>
           Online Multiplayer
+        </button>
+
+        <button type="button" className="btn ghost full" onClick={openStats}>
+          Personal Bests
         </button>
 
         {showOnline && <OnlineLobbyPanel onClose={() => setShowOnline(false)} />}

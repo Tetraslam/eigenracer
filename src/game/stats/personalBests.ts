@@ -24,6 +24,10 @@ export function getPersonalBest(seedLabel: string): PersonalBest | null {
   return loadAll()[seedLabel.toUpperCase()] ?? null;
 }
 
+export function listPersonalBests(): PersonalBest[] {
+  return Object.values(loadAll()).sort((a, b) => a.time - b.time);
+}
+
 export function recordPersonalBest(seedLabel: string, time: number): boolean {
   const key = seedLabel.toUpperCase();
   const all = loadAll();

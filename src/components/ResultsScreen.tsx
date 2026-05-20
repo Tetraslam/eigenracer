@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useGameStore } from '@/store/gameStore';
 import { getPersonalBest } from '@/game/stats/personalBests';
+import { writeSeedToUrl } from '@/lib/urlSeed';
 import './screens.css';
 
 export function ResultsScreen() {
@@ -15,7 +16,9 @@ export function ResultsScreen() {
   const pb = getPersonalBest(world.seedLabel);
 
   const copySeed = async () => {
-    await navigator.clipboard.writeText(world.seedLabel);
+    const link = `${window.location.origin}${window.location.pathname}?seed=${world.seedLabel}`;
+    await navigator.clipboard.writeText(link);
+    writeSeedToUrl(world.seedLabel);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
@@ -66,7 +69,7 @@ export function ResultsScreen() {
           Rematch Same Track
         </button>
         <button type="button" className="btn secondary" onClick={copySeed}>
-          {copied ? 'Copied!' : 'Copy Seed'}
+          {copied ? 'Link copied!' : 'Share Track Link'}
         </button>
         <button type="button" className="btn secondary" onClick={goToMenu}>
           Main Menu

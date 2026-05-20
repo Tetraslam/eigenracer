@@ -5,11 +5,14 @@ import { lerpNetState, type RacerNetState, type RaceSyncPayload } from '@/game/l
 import type { LobbyState } from '@/game/lobby/types';
 import { RaceEngine, computeAiInput, createAiName } from '@/game/racing';
 import type { RacerState, RaceSnapshot } from '@/game/racing';
+import type { GhostFrame } from '@/game/racing/ghost';
+import { sampleGhostAt } from '@/game/racing/ghost';
+import { readSeedFromUrl, writeSeedToUrl } from '@/lib/urlSeed';
 import { recordPersonalBest } from '@/game/stats/personalBests';
 import type { CameraMode } from '@/game/renderer/WorldScene';
 import { WorldScene } from '@/game/renderer/WorldScene';
 
-export type AppScreen = 'menu' | 'lobby' | 'race' | 'results';
+export type AppScreen = 'menu' | 'lobby' | 'race' | 'results' | 'stats';
 
 interface GameStore {
   screen: AppScreen;
@@ -35,8 +38,14 @@ interface GameStore {
   playerSteer: number;
   cameraMode: CameraMode;
   newPersonalBest: boolean;
+  ghostRecording: GhostFrame[];
+  ghostPlayback: GhostFrame[] | null;
+  ghostRecordAccumulator: number;
+  lastBoostEnergy: number;
 
   setPlayerName: (name: string) => void;
+  openStats: () => void;
+  initFromUrl: () => void;
   cycleCameraMode: () => void;
   setCustomSeed: (seed: string) => void;
   setPlayerColor: (color: string) => void;
@@ -99,6 +108,14 @@ function buildRacersFromLobby(
   return racers;
 }
 
+function resolveGhostPlayback(
+  lastRaceSeed: number | null,
+  worldSeed: number,
+  ghostRecording: GhostFrame[],
+): GhostFrame[] | null {
+  return lastRaceSeed === worldSeed && ghostRecording.length > 10 ? [...ghostRecording] : null;
+}
+
 function racerToNetState(r: RacerState): RacerNetState {
   return {
     id: r.id,
@@ -140,8 +157,19 @@ export const useGameStore = create<GameStore>((set, get) => ({
   playerSteer: 0,
   cameraMode: 'chase',
   newPersonalBest: false,
+  ghostRecording: [],
+  ghostPlayback: null,
+  ghostRecordAccumulator: 0,
+  lastBoostEnergy: 100,
 
   setPlayerName: (name) => set({ playerName: name }),
+
+  initFromUrl: () => {
+    const seed = readSeedFromUrl();
+    if (seed) set({ customSeed: seed });
+  },
+
+  openStats: () => set({ screen: 'stats' }),
 
   cycleCameraMode: () => {
     const order: CameraMode[] = ['chase', 'hood', 'wide'];
@@ -235,6 +263,8 @@ export const useGameStore = create<GameStore>((set, get) => ({
       countdownSeconds: 3,
     });
 
+    const { ghostRecording, lastRaceSeed } = get();
+    writeSeedToUrl(world.seedLabel);
     set({
       screen: 'race',
       world,
@@ -245,6 +275,10 @@ export const useGameStore = create<GameStore>((set, get) => ({
       remoteRacers: new Map(),
       netSendAccumulator: 0,
       isLoading: false,
+      ghostRecording: [],
+      ghostPlayback: resolveGhostPlayback(lastRaceSeed, world.seed, ghostRecording),
+      ghostRecordAccumulator: 0,
+      lastBoostEnergy: 100,
     });
   },
 
@@ -257,7 +291,9 @@ export const useGameStore = create<GameStore>((set, get) => ({
       return;
     }
     const lobby = createOfflineLobby(playerName, playerColor, fillWithAi);
+    const { ghostRecording } = get();
     const world = generateWorld({ seed: lastRaceSeed, maxRacers: 8 });
+    writeSeedToUrl(world.seedLabel);
     const racers = buildRacersFromLobby(lobby, world, get().localPlayerId);
     const engine = new RaceEngine(world, racers, {
       lapCount: world.lapCount,
@@ -274,17 +310,21 @@ export const useGameStore = create<GameStore>((set, get) => ({
       lastRaceSeed: world.seed,
       remoteRacers: new Map(),
       netSendAccumulator: 0,
+      ghostRecording: [],
+      ghostPlayback: resolveGhostPlayback(lastRaceSeed, world.seed, ghostRecording),
+      ghostRecordAccumulator: 0,
+      lastBoostEnergy: 100,
     });
   },
 
   startQuickRace: () => {
-    const { playerName, playerColor, fillWithAi } = get();
+    const { playerName, playerColor, fillWithAi, customSeed, ghostRecording, lastRaceSeed } = get();
     const lobby = createOfflineLobby(playerName, playerColor, fillWithAi);
-    const { customSeed } = get();
     const world = generateWorld({
       seed: customSeed ? parseInt(customSeed, 16) : undefined,
       maxRacers: 8,
     });
+    writeSeedToUrl(world.seedLabel);
     const racers = buildRacersFromLobby(lobby, world, 'local-player');
     const engine = new RaceEngine(world, racers, {
       lapCount: world.lapCount,
@@ -302,6 +342,10 @@ export const useGameStore = create<GameStore>((set, get) => ({
       localPlayerId: 'local-player',
       remoteRacers: new Map(),
       netSendAccumulator: 0,
+      ghostRecording: [],
+      ghostPlayback: resolveGhostPlayback(lastRaceSeed, world.seed, ghostRecording),
+      ghostRecordAccumulator: 0,
+      lastBoostEnergy: 100,
     });
   },
 
@@ -319,6 +363,8 @@ export const useGameStore = create<GameStore>((set, get) => ({
         scene.createRacerMesh(racer.id, racer.color);
       }
     }
+    const { ghostPlayback, playerColor } = get();
+    if (ghostPlayback) scene.createGhostMesh(playerColor);
     set({ scene, isLoading: false });
   },
 
@@ -405,6 +451,34 @@ export const useGameStore = create<GameStore>((set, get) => ({
           Math.min(1, Math.abs(steer) * speed / 60),
         );
       }
+
+      const { ghostPlayback, ghostRecording, ghostRecordAccumulator, lastBoostEnergy } = get();
+      if (ghostPlayback && snapshot.phase === 'racing') {
+        const g = sampleGhostAt(ghostPlayback, next.elapsed);
+        if (g) scene.updateGhost(g.x, g.y, g.z, g.rot);
+      }
+
+      if (snapshot.phase === 'racing') {
+        let acc = ghostRecordAccumulator + dt;
+        const frames = [...ghostRecording];
+        if (acc >= 0.1) {
+          frames.push({
+            t: next.elapsed,
+            x: player.position.x,
+            y: player.position.y,
+            z: player.position.z,
+            rot: player.rotation,
+          });
+          acc = 0;
+        }
+        set({ ghostRecording: frames, ghostRecordAccumulator: acc });
+      }
+
+      if (player.boostEnergy > lastBoostEnergy + 10) {
+        scene.emitBoostFlash(player.position.x, player.position.y, player.position.z);
+      }
+      set({ lastBoostEnergy: player.boostEnergy });
+
       scene.followRacer(player.position.x, player.position.y, player.position.z, player.rotation, dt, {
         boosting: get().playerBoosting,
         speed,
@@ -420,7 +494,12 @@ export const useGameStore = create<GameStore>((set, get) => ({
       if (world && player?.finishTime != null) {
         newPersonalBest = recordPersonalBest(world.seedLabel, player.finishTime);
       }
-      set({ screen: 'results', raceSnapshot: next, newPersonalBest });
+      set({
+        screen: 'results',
+        raceSnapshot: next,
+        newPersonalBest,
+        lastRaceSeed: world?.seed ?? null,
+      });
     } else {
       set({ raceSnapshot: next });
     }

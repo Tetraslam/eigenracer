@@ -215,6 +215,7 @@ export class WorldScene {
   private cameraShake = new CameraShake();
   private racerMeshes = new Map<string, THREE.Group>();
   private racerColors = new Map<string, string>();
+  private ghostMesh: THREE.Group | null = null;
 
   constructor(canvas: HTMLCanvasElement, world: GeneratedWorld) {
     const biome = world.biome;
@@ -323,8 +324,40 @@ export class WorldScene {
     return group;
   }
 
+  createGhostMesh(color: string): void {
+    if (this.ghostMesh) {
+      this.scene.remove(this.ghostMesh);
+    }
+    const group = new THREE.Group();
+    const mat = new THREE.MeshStandardMaterial({
+      color: new THREE.Color(color),
+      transparent: true,
+      opacity: 0.35,
+      emissive: new THREE.Color(color),
+      emissiveIntensity: 0.5,
+    });
+    const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.9, 3.2, 6, 12), mat);
+    body.rotation.x = Math.PI / 2;
+    body.position.y = 0.8;
+    group.add(body);
+    this.scene.add(group);
+    this.ghostMesh = group;
+  }
+
+  updateGhost(x: number, y: number, z: number, rotation: number): void {
+    if (!this.ghostMesh) return;
+    this.ghostMesh.position.set(x, y, z);
+    this.ghostMesh.rotation.y = rotation;
+  }
+
   emitDrift(x: number, y: number, z: number, color: string, intensity: number): void {
     this.driftSparks.emit(x, y, z, color, intensity);
+  }
+
+  emitBoostFlash(x: number, y: number, z: number): void {
+    for (let i = 0; i < 6; i++) {
+      this.driftSparks.emit(x, y, z, '#00f5ff', 0.8);
+    }
   }
 
   updateRacer(
@@ -404,5 +437,9 @@ export class WorldScene {
     this.racerMeshes.forEach((m) => this.scene.remove(m));
     this.racerMeshes.clear();
     this.racerColors.clear();
+    if (this.ghostMesh) {
+      this.scene.remove(this.ghostMesh);
+      this.ghostMesh = null;
+    }
   }
 }
