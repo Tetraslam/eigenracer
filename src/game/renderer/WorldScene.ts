@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { GeneratedWorld, ObstaclePlacement, PropPlacement } from '../procgen/types';
 import { animateCelestials, buildCelestials } from './celestials';
+import { DriftSparks } from './DriftSparks';
 import { RacerTrails } from './RacerTrails';
 import { CameraShake } from './cameraShake';
 import { createComposer } from './postfx';
@@ -179,6 +180,7 @@ export class WorldScene {
   private trackGroup: THREE.Group;
   private celestialGroup: THREE.Group;
   private trails: RacerTrails;
+  private driftSparks: DriftSparks;
   private composer: EffectComposer;
   private cameraShake = new CameraShake();
   private racerMeshes = new Map<string, THREE.Group>();
@@ -216,6 +218,7 @@ export class WorldScene {
     this.celestialGroup = buildCelestials(world);
     this.scene.add(this.celestialGroup);
     this.trails = new RacerTrails(this.scene);
+    this.driftSparks = new DriftSparks(this.scene);
 
     const particleGeo = new THREE.BufferGeometry();
     const count = 800;
@@ -289,6 +292,10 @@ export class WorldScene {
     return group;
   }
 
+  emitDrift(x: number, y: number, z: number, color: string, intensity: number): void {
+    this.driftSparks.emit(x, y, z, color, intensity);
+  }
+
   updateRacer(
     id: string,
     x: number,
@@ -336,10 +343,12 @@ export class WorldScene {
   render(dt: number): void {
     this.particles.rotation.y += dt * 0.05;
     animateCelestials(this.celestialGroup, dt);
+    this.driftSparks.update(dt);
     this.composer.render();
   }
 
   dispose(): void {
+    this.driftSparks.dispose();
     this.trails.dispose();
     this.composer.dispose();
     this.renderer.dispose();

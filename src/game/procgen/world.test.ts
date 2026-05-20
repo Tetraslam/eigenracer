@@ -48,6 +48,13 @@ describe('generateWorld', () => {
     expect(biomes.size).toBeGreaterThanOrEqual(5);
   });
 
+  it('honors explicit hex seed string', () => {
+    const a = generateWorld({ seed: 'CAFEBABE' });
+    const b = generateWorld({ seed: 'CAFEBABE' });
+    expect(a.seed).toBe(b.seed);
+    expect(a.biome.id).toBe(b.biome.id);
+  });
+
   it('produces variety across topologies', () => {
     const tops = new Set(
       Array.from({ length: 100 }, (_, i) => generateWorld({ seed: i * 13 }).topology),

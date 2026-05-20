@@ -3,6 +3,7 @@ import { useGameStore } from '@/store/gameStore';
 import { audioManager } from '@/game/audio/AudioManager';
 import { Minimap } from './Minimap';
 import { PauseOverlay } from './PauseOverlay';
+import { RaceProgressBar } from './RaceProgressBar';
 import './screens.css';
 
 export function RaceScreen() {
@@ -160,10 +161,19 @@ export function RaceScreen() {
           <div className="race-stats">
             <span>Lap {Math.min(player.lap + 1, world?.lapCount ?? 3)}/{world?.lapCount}</span>
             <span>Rank {player.rank}/{snapshot.racers.length}</span>
+            <RaceProgressBar
+              lap={player.lap}
+              trackProgress={player.trackProgress}
+              lapCount={world?.lapCount ?? 3}
+            />
             <div className="boost-bar">
               <div className="boost-fill" style={{ width: `${player.boostEnergy}%` }} />
             </div>
           </div>
+        )}
+
+        {snapshot?.phase === 'racing' && snapshot.elapsed < 0.6 && (
+          <div className="go-flash">GO!</div>
         )}
 
         <div className="leaderboard">

@@ -5,6 +5,7 @@ const STORAGE_KEY = 'eigenracer-settings';
 
 interface Settings {
   muted: boolean;
+  tutorialSeen: boolean;
 }
 
 function load(): Settings {
@@ -14,7 +15,7 @@ function load(): Settings {
   } catch {
     /* ignore */
   }
-  return { muted: false };
+  return { muted: false, tutorialSeen: false };
 }
 
 function save(s: Settings): void {
@@ -24,6 +25,7 @@ function save(s: Settings): void {
 interface SettingsStore extends Settings {
   setMuted: (muted: boolean) => void;
   toggleMuted: () => void;
+  dismissTutorial: () => void;
 }
 
 const initial = load();
@@ -33,10 +35,16 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
   ...initial,
 
   setMuted: (muted) => {
+    const next = { ...get(), muted };
     audioManager.setMuted(muted);
-    save({ muted });
+    save(next);
     set({ muted });
   },
 
   toggleMuted: () => get().setMuted(!get().muted),
+
+  dismissTutorial: () => {
+    save({ ...get(), tutorialSeen: true });
+    set({ tutorialSeen: true });
+  },
 }));

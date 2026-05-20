@@ -617,6 +617,92 @@
   color: #00f5ff;
 }
 
+.race-progress {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  max-width: 200px;
+}
+
+.race-progress-track {
+  flex: 1;
+  height: 6px;
+  background: rgba(0, 0, 0, 0.5);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.race-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #00f5ff, #ff2d95);
+  transition: width 0.1s linear;
+}
+
+.race-progress-label {
+  font-size: 0.75rem;
+  opacity: 0.7;
+  min-width: 2.5rem;
+}
+
+.go-flash {
+  position: absolute;
+  top: 45%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-family: 'Orbitron', sans-serif;
+  font-size: 5rem;
+  font-weight: 800;
+  color: #44ff88;
+  text-shadow: 0 0 40px rgba(68, 255, 136, 0.9);
+  animation: go-pop 0.5s ease-out forwards;
+  pointer-events: none;
+}
+
+@keyframes go-pop {
+  from { opacity: 1; transform: translate(-50%, -50%) scale(1.2); }
+  to { opacity: 0; transform: translate(-50%, -50%) scale(1.8); }
+}
+
+.tutorial-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.75);
+  backdrop-filter: blur(6px);
+}
+
+.tutorial-panel {
+  background: rgba(10, 10, 30, 0.95);
+  border: 1px solid rgba(0, 245, 255, 0.4);
+  border-radius: 12px;
+  padding: 2rem;
+  max-width: 420px;
+  margin: 1rem;
+}
+
+.tutorial-panel h2 {
+  font-family: 'Orbitron', sans-serif;
+  margin-bottom: 1rem;
+  color: #00f5ff;
+}
+
+.tutorial-panel ul {
+  list-style: none;
+  margin-bottom: 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.tutorial-panel li {
+  opacity: 0.85;
+  line-height: 1.4;
+}
+
 /* Results */
 .results-screen {
   justify-content: center;

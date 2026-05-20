@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { generateWorld, type GeneratedWorld } from '@/game/procgen';
+import { generateWorld, hashString, SeededRng, type GeneratedWorld } from '@/game/procgen';
 import { createOfflineLobby, type LobbyClient } from '@/game/lobby/client';
 import { lerpNetState, type RacerNetState, type RaceSyncPayload } from '@/game/lobby/raceSync';
 import type { LobbyState } from '@/game/lobby/types';
@@ -30,6 +30,7 @@ interface GameStore {
   customSeed: string;
   isLoading: boolean;
   playerBoosting: boolean;
+  playerSteer: number;
 
   setPlayerName: (name: string) => void;
   setCustomSeed: (seed: string) => void;
@@ -130,6 +131,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
   customSeed: '',
   isLoading: false,
   playerBoosting: false,
+  playerSteer: 0,
 
   setPlayerName: (name) => set({ playerName: name }),
   setCustomSeed: (seed) => set({ customSeed: seed.toUpperCase().replace(/[^A-F0-9]/g, '').slice(0, 8) }),
@@ -318,8 +320,11 @@ export const useGameStore = create<GameStore>((set, get) => ({
       for (const racer of snapshot.racers) {
         if (remoteIds.includes(racer.id)) continue;
         if (racer.kind === 'ai' && !racer.finished) {
-          const skill = 0.5 + Math.random() * 0.4;
-          engine.setInput(racer.id, computeAiInput(racer, engine.getWorld(), skill));
+          const world = engine.getWorld();
+          const tick = Math.floor(snapshot.elapsed * 20);
+          const rng = new SeededRng(hashString(`${world.seed}:${racer.id}:${tick}`));
+          const skill = 0.5 + rng.next() * 0.4;
+          engine.setInput(racer.id, computeAiInput(racer, world, skill, rng.next()));
         }
       }
     }
@@ -372,6 +377,16 @@ export const useGameStore = create<GameStore>((set, get) => ({
 
     if (player) {
       const speed = Math.hypot(player.velocity.x, player.velocity.y, player.velocity.z);
+      const steer = get().playerSteer;
+      if (Math.abs(steer) > 0.4 && speed > 20) {
+        scene.emitDrift(
+          player.position.x,
+          player.position.y,
+          player.position.z,
+          player.color,
+          Math.min(1, Math.abs(steer) * speed / 60),
+        );
+      }
       scene.followRacer(player.position.x, player.position.y, player.position.z, player.rotation, dt, {
         boosting: get().playerBoosting,
         speed,
@@ -389,7 +404,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
 
   setPlayerInput: (throttle, steer, boost) => {
     const { engine, raceSnapshot } = get();
-    set({ playerBoosting: boost });
+    set({ playerBoosting: boost, playerSteer: steer });
     if (!engine || !raceSnapshot) return;
     const player = raceSnapshot.racers.find((r) => r.isPlayer);
     if (player) engine.setInput(player.id, { throttle, steer, boost });

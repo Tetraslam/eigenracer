@@ -3,6 +3,7 @@ import { useGameStore } from '@/store/gameStore';
 import { useSettingsStore } from '@/store/settingsStore';
 import { OnlineLobbyPanel } from './OnlineLobbyPanel';
 import { MenuBackground } from './MenuBackground';
+import { TutorialOverlay } from './TutorialOverlay';
 import './screens.css';
 
 const COLORS = ['#00f5ff', '#ff2d95', '#44ff88', '#ffcc44', '#ff4466', '#aa44ff', '#ff8844', '#ffffff'];
@@ -102,6 +103,8 @@ export function MenuScreen() {
       <footer className="menu-footer">
         <span>WASD / Arrows to drive · Space to boost</span>
       </footer>
+
+      <TutorialOverlay />
     </div>
   );
 }

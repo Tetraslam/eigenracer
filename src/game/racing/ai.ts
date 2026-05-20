@@ -23,6 +23,7 @@ export function computeAiInput(
   racer: RacerState,
   world: GeneratedWorld,
   skill: number,
+  noise = Math.random(),
 ): RacerInput {
   const targetIdx = Math.floor(
     ((racer.trackProgress + 0.05) % 1) * world.points.length,
@@ -36,8 +37,8 @@ export function computeAiInput(
   while (diff < -Math.PI) diff += Math.PI * 2;
 
   const steer = Math.max(-1, Math.min(1, diff * (2 + skill)));
-  const throttle = 0.7 + skill * 0.3 + Math.random() * 0.05;
-  const boost = racer.boostEnergy > 60 && Math.random() < 0.02 * skill;
+  const throttle = 0.7 + skill * 0.3 + noise * 0.05;
+  const boost = racer.boostEnergy > 60 && noise > 1 - 0.02 * skill;
 
   return { throttle, steer, boost };
 }
