@@ -1,0 +1,40 @@
+# Eigenracer
+
+Procedural interstellar racing — up to 8 racers, AI + multiplayer lobby, fully seed-driven worlds every race.
+
+## Stack
+
+- **pnpm** — package management
+- **Vite + React + TypeScript** — UI
+- **Three.js** — 3D rendering
+- **Vitest** — unit tests
+- **Playwright** — visual regression harness
+- **ws** — lobby WebSocket server
+
+## Commands
+
+```bash
+pnpm install
+pnpm dev              # client only (:5173)
+pnpm dev:server       # lobby server (:3847)
+pnpm dev:all          # both
+pnpm test             # unit tests
+pnpm test:visual      # Playwright screenshots
+pnpm test:all         # everything
+pnpm build
+```
+
+## Features
+
+- **Procedural worlds**: Every race calls `generateWorld()` fresh — biomes, topology, obstacles, props, track spline. 10 biomes × 8 topologies × varied params.
+- **Lobby**: Up to 8 slots; host toggles “fill with AI”; humans-only races supported.
+- **Racing**: WASD/arrows + Space boost; AI opponents; lap tracking and leaderboard HUD.
+
+## Multiplayer
+
+Join/create lobbies via WebSocket (`pnpm dev:server`). Client proxies `/ws` → `:3847` in dev.
+
+## Testing
+
+- `src/**/*.test.ts` — procgen determinism, world variety, race engine, offline lobby
+- `tests/visual/` — menu + in-race screenshot harness (`pnpm test:visual:update` to refresh baselines)

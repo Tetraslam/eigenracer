@@ -1,0 +1,77 @@
+import { useGameStore } from '@/store/gameStore';
+import './screens.css';
+
+const COLORS = ['#00f5ff', '#ff2d95', '#44ff88', '#ffcc44', '#ff4466', '#aa44ff', '#ff8844', '#ffffff'];
+
+export function MenuScreen() {
+  const {
+    playerName,
+    playerColor,
+    fillWithAi,
+    setPlayerName,
+    setPlayerColor,
+    setFillWithAi,
+    startQuickRace,
+    startOfflineLobby,
+  } = useGameStore();
+
+  return (
+    <div className="screen menu-screen">
+      <div className="menu-bg" />
+      <header className="menu-header">
+        <h1 className="title">EIGENRACER</h1>
+        <p className="subtitle">Procedural interstellar racing — no two worlds alike</p>
+      </header>
+
+      <div className="menu-panel">
+        <label className="field">
+          <span>Pilot name</span>
+          <input
+            value={playerName}
+            onChange={(e) => setPlayerName(e.target.value.slice(0, 16))}
+            maxLength={16}
+            placeholder="Enter callsign"
+          />
+        </label>
+
+        <div className="field">
+          <span>Ship color</span>
+          <div className="color-row">
+            {COLORS.map((c) => (
+              <button
+                key={c}
+                type="button"
+                className={`color-swatch ${playerColor === c ? 'active' : ''}`}
+                style={{ background: c }}
+                onClick={() => setPlayerColor(c)}
+                aria-label={`Color ${c}`}
+              />
+            ))}
+          </div>
+        </div>
+
+        <label className="toggle">
+          <input
+            type="checkbox"
+            checked={fillWithAi}
+            onChange={(e) => setFillWithAi(e.target.checked)}
+          />
+          <span>Fill empty slots with AI racers</span>
+        </label>
+
+        <div className="btn-row">
+          <button type="button" className="btn primary" onClick={startQuickRace}>
+            Quick Race
+          </button>
+          <button type="button" className="btn secondary" onClick={startOfflineLobby}>
+            Lobby
+          </button>
+        </div>
+      </div>
+
+      <footer className="menu-footer">
+        <span>WASD / Arrows to drive · Space to boost</span>
+      </footer>
+    </div>
+  );
+}
