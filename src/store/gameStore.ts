@@ -360,11 +360,34 @@ export const useGameStore = create<GameStore>((set, get) => ({
     const snapshot = get().raceSnapshot;
     if (snapshot) {
       for (const racer of snapshot.racers) {
-        scene.createRacerMesh(racer.id, racer.color);
+        scene.createRacerMesh(racer.id, racer.color, racer.isPlayer);
+        scene.updateRacer(
+          racer.id,
+          racer.position.x,
+          racer.position.y,
+          racer.position.z,
+          racer.rotation,
+          0,
+        );
+      }
+      const player = snapshot.racers.find((r) => r.isPlayer);
+      if (player) {
+        scene.snapCameraTo(
+          player.position.x,
+          player.position.y,
+          player.position.z,
+          player.rotation,
+        );
       }
     }
     const { ghostPlayback, playerColor } = get();
     if (ghostPlayback) scene.createGhostMesh(playerColor);
+
+    const parent = canvas.parentElement;
+    const w = Math.max(parent?.clientWidth ?? 0, window.innerWidth, 320);
+    const h = Math.max(parent?.clientHeight ?? 0, window.innerHeight, 240);
+    scene.resize(w, h);
+
     set({ scene, isLoading: false });
   },
 
@@ -482,6 +505,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
       scene.followRacer(player.position.x, player.position.y, player.position.z, player.rotation, dt, {
         boosting: get().playerBoosting,
         speed,
+        snap: snapshot.phase === 'countdown' && next.countdown > 2.5,
       });
     }
 

@@ -39,6 +39,13 @@ Join/create lobbies via WebSocket (`pnpm dev:server`). Live races sync human pos
 ## Testing
 
 - `src/**/*.test.ts` — procgen determinism, world variety, race engine, offline lobby
-- `tests/visual/` — menu + in-race screenshot harness (`pnpm test:visual:update` to refresh baselines)
+- `tests/visual/` — menu + **race playable** (canvas pixel sanity) + procgen harness
+- `pnpm test:visual` — run Playwright; `pnpm test:visual:update` to refresh screenshot baselines
+
+## Playability notes (v0.1)
+
+- Camera **snaps behind your ship** at race start (scaled to track size).
+- Racers are **scaled to world size** with emissive hulls + player spotlight.
+- Planet mesh replaced with ground disc (old sphere enclosed the track and hid ships).
 - **Procgen harness**: open `/?harness=procgen` to orbit-camera preview worlds and cycle seeds
 - **Custom seeds**: optional 8-char hex seed on menu/lobby — share tracks with friends

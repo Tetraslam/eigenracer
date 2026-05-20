@@ -6,6 +6,7 @@ import { RacerTrails } from './RacerTrails';
 import { CameraShake } from './cameraShake';
 import { createComposer } from './postfx';
 import { createSkyDome } from './sky';
+import { computeTrackBounds } from './trackBounds';
 import type { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 
 function hexColor(hex: string): THREE.Color {
@@ -97,16 +98,20 @@ function buildStartGates(world: GeneratedWorld): THREE.Group {
   return group;
 }
 
-function buildPlanet(world: GeneratedWorld): THREE.Mesh {
-  const geo = new THREE.SphereGeometry(world.planetRadius * 1.5, 64, 64);
+/** Distant ground disc — avoids enclosing the track in a solid sphere (ships were invisible inside). */
+function buildGroundDisc(world: GeneratedWorld, bounds: ReturnType<typeof computeTrackBounds>): THREE.Mesh {
+  const radius = bounds.span * 0.85 + world.planetRadius * 0.25;
+  const geo = new THREE.CircleGeometry(radius, 64);
   const mat = new THREE.MeshStandardMaterial({
     color: hexColor(world.biome.ground),
-    metalness: 0.1,
-    roughness: 0.85,
-    wireframe: world.biome.id === 'quantum_void',
+    metalness: 0.05,
+    roughness: 0.92,
+    side: THREE.DoubleSide,
   });
   const mesh = new THREE.Mesh(geo, mat);
-  mesh.position.y = -world.planetRadius * 0.3;
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.position.set(bounds.center.x, bounds.minY - world.planetRadius * 0.04, bounds.center.z);
+  mesh.receiveShadow = true;
   return mesh;
 }
 
@@ -203,10 +208,13 @@ export class WorldScene {
   readonly scene: THREE.Scene;
   readonly camera: THREE.PerspectiveCamera;
   cameraMode: CameraMode = 'chase';
+  private readonly worldScale: number;
+  private readonly trackBounds: ReturnType<typeof computeTrackBounds>;
   private renderer: THREE.WebGLRenderer;
   private particles: THREE.Points;
   private sun: THREE.DirectionalLight;
   private ambient: THREE.AmbientLight;
+  private playerLight: THREE.PointLight | null = null;
   private trackGroup: THREE.Group;
   private celestialGroup: THREE.Group;
   private trails: RacerTrails;
@@ -216,32 +224,44 @@ export class WorldScene {
   private racerMeshes = new Map<string, THREE.Group>();
   private racerColors = new Map<string, string>();
   private ghostMesh: THREE.Group | null = null;
+  private cameraSnapped = false;
 
   constructor(canvas: HTMLCanvasElement, world: GeneratedWorld) {
     const biome = world.biome;
+    this.worldScale = world.planetRadius;
+    this.trackBounds = computeTrackBounds(world);
+    const fogFar = this.trackBounds.span * 3 + world.planetRadius;
 
     this.scene = new THREE.Scene();
-    this.scene.fog = new THREE.Fog(hexColor(biome.fogColor), world.planetRadius * 0.5, world.planetRadius * 4);
+    this.scene.fog = new THREE.Fog(hexColor(biome.fogColor), fogFar * 0.25, fogFar);
     this.scene.background = new THREE.Color(biome.skyTop);
     this.scene.add(createSkyDome(biome.skyTop, biome.skyHorizon));
 
-    this.camera = new THREE.PerspectiveCamera(60, 1, 0.1, 5000);
-    this.camera.position.set(0, 60, 120);
+    this.camera = new THREE.PerspectiveCamera(65, 1, 0.5, fogFar * 1.5);
 
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
+    this.renderer = new THREE.WebGLRenderer({
+      canvas,
+      antialias: true,
+      alpha: false,
+      preserveDrawingBuffer: true,
+    });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.shadowMap.enabled = true;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.1;
 
-    this.ambient = new THREE.AmbientLight(hexColor(biome.accent), biome.ambientIntensity);
-    this.sun = new THREE.DirectionalLight(hexColor(biome.sunColor), biome.sunIntensity);
-    this.sun.position.set(100, 200, 80);
+    this.ambient = new THREE.AmbientLight(hexColor(biome.accent), biome.ambientIntensity + 0.35);
+    this.sun = new THREE.DirectionalLight(hexColor(biome.sunColor), biome.sunIntensity + 0.4);
+    this.sun.position.set(
+      this.trackBounds.center.x + 120,
+      this.trackBounds.maxY + 180,
+      this.trackBounds.center.z + 80,
+    );
     this.sun.castShadow = true;
-    const hemi = new THREE.HemisphereLight(hexColor(biome.skyHorizon), hexColor(biome.ground), 0.45);
+    const hemi = new THREE.HemisphereLight(hexColor(biome.skyHorizon), hexColor(biome.ground), 0.65);
     this.scene.add(this.ambient, this.sun, hemi);
 
-    this.scene.add(buildPlanet(world));
+    this.scene.add(buildGroundDisc(world, this.trackBounds));
     this.trackGroup = buildTrackMesh(world);
     this.scene.add(this.trackGroup);
     this.scene.add(buildStartGates(world));
@@ -270,15 +290,18 @@ export class WorldScene {
     this.composer = createComposer(this.renderer, this.scene, this.camera, canvas.clientWidth, canvas.clientHeight);
   }
 
-  createRacerMesh(id: string, color: string): THREE.Group {
+  createRacerMesh(id: string, color: string, isPlayer = false): THREE.Group {
     const group = new THREE.Group();
+    const shipScale = Math.max(1.2, this.worldScale / 95);
+    group.scale.setScalar(shipScale);
+
     const c = new THREE.Color(color);
     const hullMat = new THREE.MeshStandardMaterial({
       color: c,
-      metalness: 0.85,
-      roughness: 0.15,
+      metalness: 0.7,
+      roughness: 0.2,
       emissive: c,
-      emissiveIntensity: 0.35,
+      emissiveIntensity: isPlayer ? 1.1 : 0.75,
     });
 
     const fuselage = new THREE.Mesh(new THREE.CapsuleGeometry(0.9, 3.2, 6, 12), hullMat);
@@ -317,6 +340,20 @@ export class WorldScene {
     glow.position.y = 0.25;
 
     group.add(fuselage, nose, wing, fin, cockpit, glow);
+
+    if (isPlayer) {
+      const beacon = new THREE.Mesh(
+        new THREE.SphereGeometry(0.35, 8, 8),
+        new THREE.MeshBasicMaterial({ color: 0xffffff }),
+      );
+      beacon.position.set(0, 2.4 * shipScale, 0);
+      group.add(beacon);
+
+      this.playerLight = new THREE.PointLight(c, 2.2, this.worldScale * 1.2, 1.4);
+      this.playerLight.position.set(0, 3, 0);
+      group.add(this.playerLight);
+    }
+
     this.scene.add(group);
     this.racerMeshes.set(id, group);
     this.racerColors.set(id, color);
@@ -329,6 +366,7 @@ export class WorldScene {
       this.scene.remove(this.ghostMesh);
     }
     const group = new THREE.Group();
+    group.scale.setScalar(Math.max(1.2, this.worldScale / 95));
     const mat = new THREE.MeshStandardMaterial({
       color: new THREE.Color(color),
       transparent: true,
@@ -375,43 +413,65 @@ export class WorldScene {
     this.trails.update(id, x, y, z, speed);
   }
 
+  private cameraOffsets(): { back: number; up: number; lookAhead: number } {
+    const s = this.worldScale;
+    switch (this.cameraMode) {
+      case 'hood':
+        return { back: s * 0.07, up: s * 0.035, lookAhead: s * 0.09 };
+      case 'wide':
+        return { back: s * 0.42, up: s * 0.22, lookAhead: 0 };
+      default:
+        return { back: s * 0.24, up: s * 0.12, lookAhead: s * 0.03 };
+    }
+  }
+
+  /** Instantly place camera behind the racer (countdown / race start). */
+  snapCameraTo(x: number, y: number, z: number, rotation: number): void {
+    const { back, up, lookAhead } = this.cameraOffsets();
+    this.camera.position.set(
+      x - Math.sin(rotation) * back,
+      y + up,
+      z - Math.cos(rotation) * back,
+    );
+    this.camera.lookAt(
+      x + Math.sin(rotation) * lookAhead,
+      y + (this.cameraMode === 'hood' ? 1.5 : 2.5),
+      z + Math.cos(rotation) * lookAhead,
+    );
+    this.cameraSnapped = true;
+  }
+
   followRacer(
     x: number,
     y: number,
     z: number,
     rotation: number,
     dt: number,
-    opts?: { boosting?: boolean; speed?: number },
+    opts?: { boosting?: boolean; speed?: number; snap?: boolean },
   ): void {
     if (opts?.boosting) this.cameraShake.add(0.12);
     if ((opts?.speed ?? 0) > 50) this.cameraShake.add(0.02);
 
-    let back = 25;
-    let up = 12;
-    let lookAhead = 2;
-    switch (this.cameraMode) {
-      case 'hood':
-        back = 6;
-        up = 3;
-        lookAhead = 8;
-        break;
-      case 'wide':
-        back = 45;
-        up = 28;
-        lookAhead = 0;
-        break;
-    }
-
+    const { back, up, lookAhead } = this.cameraOffsets();
     const offset = new THREE.Vector3(
       -Math.sin(rotation) * back,
       up,
       -Math.cos(rotation) * back,
     );
     const target = new THREE.Vector3(x, y, z).add(offset);
-    this.camera.position.lerp(target, 1 - Math.pow(0.001, dt));
     const lx = x + Math.sin(rotation) * lookAhead;
     const lz = z + Math.cos(rotation) * lookAhead;
-    this.camera.lookAt(lx, y + (this.cameraMode === 'hood' ? 1.5 : 2), lz);
+    const lookY = y + (this.cameraMode === 'hood' ? 1.5 : 2.5);
+
+    if (opts?.snap || !this.cameraSnapped) {
+      this.camera.position.copy(target);
+      this.cameraSnapped = true;
+    } else {
+      const smooth = 1 - Math.pow(0.00008, Math.max(dt, 0.001));
+      this.camera.position.lerp(target, smooth);
+    }
+
+    this.camera.lookAt(lx, lookY, lz);
     this.cameraShake.apply(this.camera, dt);
   }
 
@@ -434,6 +494,7 @@ export class WorldScene {
     this.trails.dispose();
     this.composer.dispose();
     this.renderer.dispose();
+    this.playerLight = null;
     this.racerMeshes.forEach((m) => this.scene.remove(m));
     this.racerMeshes.clear();
     this.racerColors.clear();

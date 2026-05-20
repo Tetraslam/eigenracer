@@ -165,8 +165,8 @@ export function RaceScreen() {
             <span className="biome">{world.biome.name}</span>
             <span className="seed">#{world.seedLabel}</span>
             <div className="tags">
-              {world.featureTags.map((t) => (
-                <span key={t} className="tag">{t}</span>
+              {world.featureTags.map((t, i) => (
+                <span key={`${t}-${i}`} className="tag">{t}</span>
               ))}
             </div>
           </div>

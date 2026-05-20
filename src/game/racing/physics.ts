@@ -2,11 +2,11 @@ import type { GeneratedWorld, Vec3 } from '../procgen';
 import type { RacerInput, RacerState } from './types';
 import { nearestTrackIndex, updateLapProgress } from './trackProgress';
 
-const MAX_SPEED = 85;
-const BOOST_MULT = 1.55;
-const STEER_RATE = 3.2;
-const DRAG = 0.988;
-const TRACK_GRAVITY = 12;
+const MAX_SPEED = 95;
+const BOOST_MULT = 1.6;
+const STEER_RATE = 4.2;
+const DRAG = 0.989;
+const TRACK_GRAVITY = 16;
 
 function hypot3(v: Vec3): number {
   return Math.hypot(v.x, v.y, v.z);
@@ -69,9 +69,11 @@ export function updateRacerPhysics(
   racer.velocity = scale(racer.velocity, DRAG * biome.friction);
 
   const trackCenter = point.position;
+  const hover = world.planetRadius * 0.028;
   const pull = 1.8 * dt;
   racer.position = lerpVec(racer.position, trackCenter, pull * 0.15);
   racer.position = add(racer.position, scale(racer.velocity, dt));
+  racer.position.y = trackCenter.y + hover;
 
   const offTrack =
     Math.hypot(

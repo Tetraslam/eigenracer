@@ -15,9 +15,9 @@ export function createComposer(
 
   const bloom = new UnrealBloomPass(
     new THREE.Vector2(width, height),
-    0.55,
-    0.35,
-    0.72,
+    0.28,
+    0.4,
+    0.92,
   );
   composer.addPass(bloom);
 
