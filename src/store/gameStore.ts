@@ -3,7 +3,7 @@ import { generateWorld, hashString, SeededRng, type GeneratedWorld } from '@/gam
 import { createOfflineLobby, type LobbyClient } from '@/game/lobby/client';
 import { lerpNetState, type RacerNetState, type RaceSyncPayload } from '@/game/lobby/raceSync';
 import type { LobbyState } from '@/game/lobby/types';
-import { RaceEngine, computeAiInput, createAiName } from '@/game/racing';
+import { RaceEngine, computeAiInput, createAiName, nearestTrackIndex } from '@/game/racing';
 import type { RacerState, RaceSnapshot } from '@/game/racing';
 import type { GhostFrame } from '@/game/racing/ghost';
 import { sampleGhostAt } from '@/game/racing/ghost';
@@ -85,15 +85,24 @@ function buildRacersFromLobby(
     const start = world.startPositions[posIndex] ?? world.startPositions[0]!;
     posIndex++;
 
+    const trackIdx = nearestTrackIndex(world.points, start);
+    const trackPt = world.points[trackIdx]!;
+    const hover = world.planetRadius * 0.028;
+    const rotation = Math.atan2(trackPt.tangent.x, trackPt.tangent.z);
+
     racers.push({
       id: slot.playerId!,
       name: slot.kind === 'ai' ? createAiName(usedNames, aiIndex++) : slot.name,
       kind: slot.kind === 'ai' ? 'ai' : 'human',
       color: slot.color,
-      position: { ...start },
+      position: {
+        x: start.x,
+        y: trackPt.position.y + hover,
+        z: start.z,
+      },
       velocity: { x: 0, y: 0, z: 0 },
-      rotation: 0,
-      trackProgress: 0,
+      rotation,
+      trackProgress: trackPt.progress,
       lap: 0,
       finished: false,
       finishTime: null,
@@ -101,7 +110,7 @@ function buildRacersFromLobby(
       rank: 1,
       boostEnergy: 100,
       isPlayer: slot.playerId === localPlayerId,
-      lastTrackIndex: 0,
+      lastTrackIndex: trackIdx,
     });
   }
 

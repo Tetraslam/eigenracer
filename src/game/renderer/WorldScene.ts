@@ -357,7 +357,18 @@ export class WorldScene {
     pad.rotation.x = -Math.PI / 2;
     pad.position.y = 0.05;
 
-    group.add(fuselage, nose, wing, fin, cockpit, glow, pad);
+    const beam = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.12 * shipScale, 0.05 * shipScale, 14 * shipScale, 8),
+      new THREE.MeshBasicMaterial({
+        color: c,
+        transparent: true,
+        opacity: isPlayer ? 0.55 : 0.35,
+        blending: THREE.AdditiveBlending,
+      }),
+    );
+    beam.position.y = 7 * shipScale;
+
+    group.add(fuselage, nose, wing, fin, cockpit, glow, pad, beam);
 
     if (isPlayer) {
       const beacon = new THREE.Mesh(
