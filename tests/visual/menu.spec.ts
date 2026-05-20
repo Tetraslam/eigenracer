@@ -1,6 +1,12 @@
 import { test, expect } from '@playwright/test';
 
 test.describe('Eigenracer visual harness', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem('eigenracer-settings', JSON.stringify({ tutorialSeen: true }));
+    });
+  });
+
   test('menu screen renders', async ({ page }) => {
     await page.goto('/');
     await expect(page.locator('.title')).toHaveText('EIGENRACER');

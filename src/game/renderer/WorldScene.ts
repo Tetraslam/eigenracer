@@ -74,6 +74,7 @@ function buildTrackMesh(world: GeneratedWorld): THREE.Group {
 
 function buildStartGates(world: GeneratedWorld): THREE.Group {
   const group = new THREE.Group();
+  const s = Math.max(1, world.planetRadius / 100);
   const mat = new THREE.MeshStandardMaterial({
     color: hexColor(world.biome.accent),
     emissive: hexColor(world.biome.trackEdge),
@@ -83,16 +84,16 @@ function buildStartGates(world: GeneratedWorld): THREE.Group {
   });
 
   for (const pos of world.startPositions) {
-    const arch = new THREE.Mesh(new THREE.TorusGeometry(5, 0.3, 8, 24, Math.PI), mat);
-    arch.position.set(pos.x, pos.y + 4, pos.z);
+    const arch = new THREE.Mesh(new THREE.TorusGeometry(5 * s, 0.3 * s, 8, 24, Math.PI), mat);
+    arch.position.set(pos.x, pos.y + 4 * s, pos.z);
     arch.rotation.x = Math.PI / 2;
     group.add(arch);
 
-    const left = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 8, 8), mat);
-    left.position.set(pos.x - 5, pos.y + 4, pos.z);
+    const left = new THREE.Mesh(new THREE.CylinderGeometry(0.4 * s, 0.4 * s, 8 * s, 8), mat);
+    left.position.set(pos.x - 5 * s, pos.y + 4 * s, pos.z);
     group.add(left);
-    const right = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 8, 8), mat);
-    right.position.set(pos.x + 5, pos.y + 4, pos.z);
+    const right = new THREE.Mesh(new THREE.CylinderGeometry(0.4 * s, 0.4 * s, 8 * s, 8), mat);
+    right.position.set(pos.x + 5 * s, pos.y + 4 * s, pos.z);
     group.add(right);
   }
 

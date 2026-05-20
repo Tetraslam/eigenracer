@@ -379,6 +379,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
     const w = Math.max(parent?.clientWidth ?? 0, window.innerWidth, 320);
     const h = Math.max(parent?.clientHeight ?? 0, window.innerHeight, 240);
     scene.resize(w, h);
+    if (snapshot) scene.render(0);
 
     set({ scene, isLoading: false });
   },
@@ -468,12 +469,12 @@ export const useGameStore = create<GameStore>((set, get) => ({
       }
 
       const { ghostPlayback, ghostRecording, ghostRecordAccumulator, lastBoostEnergy } = get();
-      if (ghostPlayback && snapshot.phase === 'racing') {
+      if (ghostPlayback && next.phase === 'racing') {
         const g = sampleGhostAt(ghostPlayback, next.elapsed);
         if (g) scene.updateGhost(g.x, g.y, g.z, g.rot);
       }
 
-      if (snapshot.phase === 'racing') {
+      if (next.phase === 'racing') {
         let acc = ghostRecordAccumulator + dt;
         const frames = [...ghostRecording];
         if (acc >= 0.1) {
@@ -493,16 +494,17 @@ export const useGameStore = create<GameStore>((set, get) => ({
         scene.emitBoostFlash(player.position.x, player.position.y, player.position.z);
       }
       set({ lastBoostEnergy: player.boostEnergy });
+    }
 
-      if (snapshot.phase === 'countdown') {
-        scene.snapCameraToStartGrid(next.racers);
-      } else {
-        scene.followRacer(player.position.x, player.position.y, player.position.z, player.rotation, dt, {
-          boosting: get().playerBoosting,
-          speed,
-          snap: next.elapsed < 0.35,
-        });
-      }
+    if (next.phase === 'countdown') {
+      scene.snapCameraToStartGrid(next.racers);
+    } else if (player) {
+      const speed = Math.hypot(player.velocity.x, player.velocity.y, player.velocity.z);
+      scene.followRacer(player.position.x, player.position.y, player.position.z, player.rotation, dt, {
+        boosting: get().playerBoosting,
+        speed,
+        snap: next.elapsed < 0.5,
+      });
     }
 
     scene.render(dt);
