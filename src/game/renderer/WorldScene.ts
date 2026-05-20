@@ -70,6 +70,33 @@ function buildTrackMesh(world: GeneratedWorld): THREE.Group {
   return group;
 }
 
+function buildStartGates(world: GeneratedWorld): THREE.Group {
+  const group = new THREE.Group();
+  const mat = new THREE.MeshStandardMaterial({
+    color: hexColor(world.biome.accent),
+    emissive: hexColor(world.biome.trackEdge),
+    emissiveIntensity: 1,
+    transparent: true,
+    opacity: 0.85,
+  });
+
+  for (const pos of world.startPositions) {
+    const arch = new THREE.Mesh(new THREE.TorusGeometry(5, 0.3, 8, 24, Math.PI), mat);
+    arch.position.set(pos.x, pos.y + 4, pos.z);
+    arch.rotation.x = Math.PI / 2;
+    group.add(arch);
+
+    const left = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 8, 8), mat);
+    left.position.set(pos.x - 5, pos.y + 4, pos.z);
+    group.add(left);
+    const right = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 8, 8), mat);
+    right.position.set(pos.x + 5, pos.y + 4, pos.z);
+    group.add(right);
+  }
+
+  return group;
+}
+
 function buildPlanet(world: GeneratedWorld): THREE.Mesh {
   const geo = new THREE.SphereGeometry(world.planetRadius * 1.5, 64, 64);
   const mat = new THREE.MeshStandardMaterial({
@@ -170,9 +197,12 @@ function buildProps(world: GeneratedWorld): THREE.Group {
   return group;
 }
 
+export type CameraMode = 'chase' | 'hood' | 'wide';
+
 export class WorldScene {
   readonly scene: THREE.Scene;
   readonly camera: THREE.PerspectiveCamera;
+  cameraMode: CameraMode = 'chase';
   private renderer: THREE.WebGLRenderer;
   private particles: THREE.Points;
   private sun: THREE.DirectionalLight;
@@ -213,6 +243,7 @@ export class WorldScene {
     this.scene.add(buildPlanet(world));
     this.trackGroup = buildTrackMesh(world);
     this.scene.add(this.trackGroup);
+    this.scene.add(buildStartGates(world));
     this.scene.add(buildObstacles(world));
     this.scene.add(buildProps(world));
     this.celestialGroup = buildCelestials(world);
@@ -322,14 +353,32 @@ export class WorldScene {
     if (opts?.boosting) this.cameraShake.add(0.12);
     if ((opts?.speed ?? 0) > 50) this.cameraShake.add(0.02);
 
+    let back = 25;
+    let up = 12;
+    let lookAhead = 2;
+    switch (this.cameraMode) {
+      case 'hood':
+        back = 6;
+        up = 3;
+        lookAhead = 8;
+        break;
+      case 'wide':
+        back = 45;
+        up = 28;
+        lookAhead = 0;
+        break;
+    }
+
     const offset = new THREE.Vector3(
-      -Math.sin(rotation) * 25,
-      12,
-      -Math.cos(rotation) * 25,
+      -Math.sin(rotation) * back,
+      up,
+      -Math.cos(rotation) * back,
     );
     const target = new THREE.Vector3(x, y, z).add(offset);
     this.camera.position.lerp(target, 1 - Math.pow(0.001, dt));
-    this.camera.lookAt(x, y + 2, z);
+    const lx = x + Math.sin(rotation) * lookAhead;
+    const lz = z + Math.cos(rotation) * lookAhead;
+    this.camera.lookAt(lx, y + (this.cameraMode === 'hood' ? 1.5 : 2), lz);
     this.cameraShake.apply(this.camera, dt);
   }
 

@@ -5,6 +5,8 @@ import { lerpNetState, type RacerNetState, type RaceSyncPayload } from '@/game/l
 import type { LobbyState } from '@/game/lobby/types';
 import { RaceEngine, computeAiInput, createAiName } from '@/game/racing';
 import type { RacerState, RaceSnapshot } from '@/game/racing';
+import { recordPersonalBest } from '@/game/stats/personalBests';
+import type { CameraMode } from '@/game/renderer/WorldScene';
 import { WorldScene } from '@/game/renderer/WorldScene';
 
 export type AppScreen = 'menu' | 'lobby' | 'race' | 'results';
@@ -31,8 +33,11 @@ interface GameStore {
   isLoading: boolean;
   playerBoosting: boolean;
   playerSteer: number;
+  cameraMode: CameraMode;
+  newPersonalBest: boolean;
 
   setPlayerName: (name: string) => void;
+  cycleCameraMode: () => void;
   setCustomSeed: (seed: string) => void;
   setPlayerColor: (color: string) => void;
   setFillWithAi: (v: boolean) => void;
@@ -83,6 +88,7 @@ function buildRacersFromLobby(
       lap: 0,
       finished: false,
       finishTime: null,
+      lapTimes: [] as number[],
       rank: 1,
       boostEnergy: 100,
       isPlayer: slot.playerId === localPlayerId,
@@ -132,8 +138,18 @@ export const useGameStore = create<GameStore>((set, get) => ({
   isLoading: false,
   playerBoosting: false,
   playerSteer: 0,
+  cameraMode: 'chase',
+  newPersonalBest: false,
 
   setPlayerName: (name) => set({ playerName: name }),
+
+  cycleCameraMode: () => {
+    const order: CameraMode[] = ['chase', 'hood', 'wide'];
+    const { cameraMode, scene } = get();
+    const next = order[(order.indexOf(cameraMode) + 1) % order.length]!;
+    if (scene) scene.cameraMode = next;
+    set({ cameraMode: next });
+  },
   setCustomSeed: (seed) => set({ customSeed: seed.toUpperCase().replace(/[^A-F0-9]/g, '').slice(0, 8) }),
   setPlayerColor: (color) => set({ playerColor: color }),
   setFillWithAi: (v) => get().syncFillWithAi(v),
@@ -294,7 +310,9 @@ export const useGameStore = create<GameStore>((set, get) => ({
     if (!world || !engine) return;
     if (existing) existing.dispose();
 
+    const { cameraMode } = get();
     const scene = new WorldScene(canvas, world);
+    scene.cameraMode = cameraMode;
     const snapshot = get().raceSnapshot;
     if (snapshot) {
       for (const racer of snapshot.racers) {
@@ -396,7 +414,13 @@ export const useGameStore = create<GameStore>((set, get) => ({
     scene.render(dt);
 
     if (next.phase === 'finished' && get().screen === 'race') {
-      set({ screen: 'results', raceSnapshot: next });
+      const { world } = get();
+      let newPersonalBest = false;
+      const player = next.racers.find((r) => r.isPlayer);
+      if (world && player?.finishTime != null) {
+        newPersonalBest = recordPersonalBest(world.seedLabel, player.finishTime);
+      }
+      set({ screen: 'results', raceSnapshot: next, newPersonalBest });
     } else {
       set({ raceSnapshot: next });
     }

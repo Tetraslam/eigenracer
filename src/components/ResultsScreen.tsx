@@ -1,20 +1,21 @@
 import { useState } from 'react';
 import { useGameStore } from '@/store/gameStore';
+import { getPersonalBest } from '@/game/stats/personalBests';
 import './screens.css';
 
 export function ResultsScreen() {
-  const { raceSnapshot, world, goToMenu, startRematch } = useGameStore();
+  const { raceSnapshot, world, goToMenu, startRematch, newPersonalBest } = useGameStore();
   const [copied, setCopied] = useState(false);
 
   if (!raceSnapshot || !world) return null;
 
   const sorted = [...raceSnapshot.racers].sort((a, b) => a.rank - b.rank);
   const player = sorted.find((r) => r.isPlayer);
-  const elapsed = raceSnapshot.elapsed.toFixed(1);
+  const finishTime = player?.finishTime ?? raceSnapshot.elapsed;
+  const pb = getPersonalBest(world.seedLabel);
 
   const copySeed = async () => {
-    const text = world.seedLabel;
-    await navigator.clipboard.writeText(text);
+    await navigator.clipboard.writeText(world.seedLabel);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
@@ -22,13 +23,28 @@ export function ResultsScreen() {
   return (
     <div className="screen results-screen">
       <h2 className="results-title">Race Complete</h2>
+      {newPersonalBest && <p className="pb-banner">New personal best!</p>}
       <p className="results-world">
         {world.biome.name} · {world.weather.replace(/_/g, ' ')} · #{world.seedLabel}
       </p>
       {player && (
         <p className="results-time">
-          Your time: {elapsed}s · Rank #{player.rank}
+          Finish: {finishTime.toFixed(1)}s · Rank #{player.rank}
+          {pb && !newPersonalBest && (
+            <span className="pb-compare"> · PB {pb.time.toFixed(1)}s</span>
+          )}
         </p>
+      )}
+
+      {player && player.lapTimes.length > 0 && (
+        <div className="lap-splits">
+          <span className="splits-label">Lap splits</span>
+          {player.lapTimes.map((t, i) => (
+            <span key={i} className="split-chip">
+              L{i + 1}: {t.toFixed(1)}s
+            </span>
+          ))}
+        </div>
       )}
 
       <ol className="results-list">
@@ -37,6 +53,9 @@ export function ResultsScreen() {
             <span className="place">{i === 0 ? '🏆' : `#${r.rank}`}</span>
             <span className="dot" style={{ background: r.color }} />
             <span className="name">{r.name}</span>
+            {r.finishTime != null && (
+              <span className="finish-chip">{r.finishTime.toFixed(1)}s</span>
+            )}
             {r.isPlayer && <span className="you-tag">YOU</span>}
           </li>
         ))}
@@ -56,4 +75,3 @@ export function ResultsScreen() {
     </div>
   );
 }
-

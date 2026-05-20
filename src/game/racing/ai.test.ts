@@ -16,6 +16,7 @@ function mockRacer(): RacerState {
     lap: 0,
     finished: false,
     finishTime: null,
+    lapTimes: [],
     rank: 1,
     boostEnergy: 100,
     isPlayer: false,

@@ -20,6 +20,7 @@ export interface RacerState {
   lap: number;
   finished: boolean;
   finishTime: number | null;
+  lapTimes: number[];
   rank: number;
   boostEnergy: number;
   isPlayer: boolean;

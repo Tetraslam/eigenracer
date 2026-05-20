@@ -12,7 +12,7 @@ export function TutorialOverlay() {
         <ul>
           <li><strong>WASD / Arrows</strong> — drive</li>
           <li><strong>Space</strong> — boost (recharges)</li>
-          <li><strong>Esc</strong> — pause</li>
+          <li><strong>Esc</strong> — pause · <strong>C</strong> — camera</li>
           <li>Every race generates a <strong>unique planet + track</strong></li>
           <li>Optional <strong>hex seed</strong> — share tracks with friends</li>
           <li>Up to <strong>8 racers</strong> — humans + AI or online lobby</li>

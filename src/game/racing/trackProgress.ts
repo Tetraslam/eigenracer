@@ -18,8 +18,17 @@ export function nearestTrackIndex(track: TrackPoint[], pos: Vec3): number {
 /** Detect lap completion when spline index wraps forward across start line. */
 export function updateLapProgress(
   track: TrackPoint[],
-  racer: { position: Vec3; lap: number; trackProgress: number; lastTrackIndex: number; finished: boolean },
+  racer: {
+    position: Vec3;
+    lap: number;
+    trackProgress: number;
+    lastTrackIndex: number;
+    finished: boolean;
+    finishTime: number | null;
+    lapTimes: number[];
+  },
   lapCount: number,
+  elapsed: number,
 ): void {
   const idx = nearestTrackIndex(track, racer.position);
   const len = track.length;
@@ -30,6 +39,7 @@ export function updateLapProgress(
     idx < wrapThreshold &&
     racer.lap < lapCount
   ) {
+    racer.lapTimes.push(elapsed);
     racer.lap++;
   }
 
@@ -38,6 +48,7 @@ export function updateLapProgress(
 
   if (racer.lap >= lapCount && !racer.finished) {
     racer.finished = true;
+    racer.finishTime = elapsed;
   }
 }
 

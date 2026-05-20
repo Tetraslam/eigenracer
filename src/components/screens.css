@@ -703,6 +703,78 @@
   line-height: 1.4;
 }
 
+.lap-flash {
+  position: absolute;
+  top: 35%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-family: 'Orbitron', sans-serif;
+  font-size: 2.5rem;
+  color: #ffcc44;
+  text-shadow: 0 0 30px rgba(255, 204, 68, 0.8);
+  animation: lap-pop 1.2s ease-out forwards;
+  pointer-events: none;
+}
+
+@keyframes lap-pop {
+  from { opacity: 1; transform: translate(-50%, -50%) scale(0.8); }
+  to { opacity: 0; transform: translate(-50%, -60%) scale(1.1); }
+}
+
+.camera-hint {
+  position: absolute;
+  bottom: 5.5rem;
+  right: 1rem;
+  font-size: 0.7rem;
+  opacity: 0.35;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.pb-banner {
+  color: #44ff88;
+  font-family: 'Orbitron', sans-serif;
+  font-size: 0.9rem;
+  letter-spacing: 0.1em;
+  margin-bottom: 0.25rem;
+}
+
+.pb-compare {
+  opacity: 0.6;
+}
+
+.lap-splits {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  justify-content: center;
+  margin-bottom: 1rem;
+  max-width: 400px;
+}
+
+.splits-label {
+  width: 100%;
+  text-align: center;
+  font-size: 0.75rem;
+  opacity: 0.5;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+
+.split-chip {
+  background: rgba(0, 245, 255, 0.1);
+  border: 1px solid rgba(0, 245, 255, 0.3);
+  padding: 0.25rem 0.5rem;
+  border-radius: 4px;
+  font-size: 0.85rem;
+}
+
+.finish-chip {
+  margin-left: auto;
+  font-size: 0.8rem;
+  opacity: 0.6;
+}
+
 /* Results */
 .results-screen {
   justify-content: center;

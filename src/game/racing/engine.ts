@@ -47,7 +47,7 @@ export class RaceEngine {
       for (const racer of this.racers) {
         if (racer.finished || this.excluded.has(racer.id)) continue;
         const input = this.inputs.get(racer.id) ?? { throttle: 0, steer: 0, boost: false };
-        updateRacerPhysics(racer, input, this.world, dt);
+        updateRacerPhysics(racer, input, this.world, dt, this.elapsed);
         applyObstacleForces(racer, this.world, dt);
       }
 

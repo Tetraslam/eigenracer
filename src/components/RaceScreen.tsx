@@ -4,6 +4,7 @@ import { audioManager } from '@/game/audio/AudioManager';
 import { Minimap } from './Minimap';
 import { PauseOverlay } from './PauseOverlay';
 import { RaceProgressBar } from './RaceProgressBar';
+import { LapFlash } from './LapFlash';
 import './screens.css';
 
 export function RaceScreen() {
@@ -11,8 +12,18 @@ export function RaceScreen() {
   const keysRef = useRef({ up: false, down: false, left: false, right: false, boost: false });
   const lastCountdown = useRef(-1);
   const wasBoosting = useRef(false);
-  const { raceSnapshot, world, initRaceScene, tickRace, setPlayerInput, goToMenu, togglePause, paused } =
-    useGameStore();
+  const {
+    raceSnapshot,
+    world,
+    initRaceScene,
+    tickRace,
+    setPlayerInput,
+    goToMenu,
+    togglePause,
+    paused,
+    cycleCameraMode,
+    cameraMode,
+  } = useGameStore();
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -110,8 +121,11 @@ export function RaceScreen() {
       case 'Escape':
         if (down) togglePause();
         break;
+      case 'KeyC':
+        if (down) cycleCameraMode();
+        break;
     }
-  }, [togglePause]);
+  }, [togglePause, cycleCameraMode]);
 
   useEffect(() => {
     const down = onKey(true);
@@ -172,9 +186,15 @@ export function RaceScreen() {
           </div>
         )}
 
+        {player && snapshot?.phase === 'racing' && (
+          <LapFlash lap={player.lap} lapCount={world?.lapCount ?? 3} />
+        )}
+
         {snapshot?.phase === 'racing' && snapshot.elapsed < 0.6 && (
           <div className="go-flash">GO!</div>
         )}
+
+        <span className="camera-hint">Cam: {cameraMode} (C)</span>
 
         <div className="leaderboard">
           {snapshot?.racers

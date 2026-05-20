@@ -33,6 +33,7 @@ export function updateRacerPhysics(
   input: RacerInput,
   world: GeneratedWorld,
   dt: number,
+  elapsed: number,
 ): void {
   const track = world.points;
   const idx = nearestTrackIndex(track, racer.position);
@@ -82,7 +83,7 @@ export function updateRacerPhysics(
     racer.position = lerpVec(racer.position, trackCenter, 0.05);
   }
 
-  updateLapProgress(track, racer, world.lapCount);
+  updateLapProgress(track, racer, world.lapCount, elapsed);
 }
 
 export function applyObstacleForces(
