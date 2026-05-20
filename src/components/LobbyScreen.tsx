@@ -1,4 +1,5 @@
 import { useGameStore } from '@/store/gameStore';
+import { LoadingOverlay } from './LoadingOverlay';
 import { MAX_RACERS } from '@/game/lobby/types';
 import './screens.css';
 
@@ -8,6 +9,8 @@ export function LobbyScreen() {
     playerName,
     fillWithAi,
     syncFillWithAi,
+    customSeed,
+    setCustomSeed,
     useOnline,
     lobbyClient,
     goToMenu,
@@ -34,8 +37,16 @@ export function LobbyScreen() {
     }
   };
 
+  const syncSeed = (seed: string) => {
+    setCustomSeed(seed);
+    if (useOnline && lobbyClient && isHost) {
+      lobbyClient.updateSettings({ seed: seed || null });
+    }
+  };
+
   return (
     <div className="screen lobby-screen">
+      {isGenerating && <LoadingOverlay message="Generating planetary course…" />}
       <header className="lobby-header">
         <button type="button" className="btn ghost" onClick={goToMenu}>
           ← Back
@@ -46,10 +57,6 @@ export function LobbyScreen() {
         </h2>
         <span className="badge">{filled} / {MAX_RACERS} slots</span>
       </header>
-
-      {isGenerating && (
-        <p className="generating-banner">Generating planetary course...</p>
-      )}
 
       <div className="lobby-grid">
         {lobby.slots.map((slot) => (
@@ -77,14 +84,25 @@ export function LobbyScreen() {
 
       <div className="lobby-controls">
         {isHost && (
-          <label className="toggle">
-            <input
-              type="checkbox"
-              checked={fillWithAi}
-              onChange={(e) => syncFillWithAi(e.target.checked)}
-            />
-            <span>Fill with AI ({expectedRacers} racers at start)</span>
-          </label>
+          <>
+            <label className="toggle">
+              <input
+                type="checkbox"
+                checked={fillWithAi}
+                onChange={(e) => syncFillWithAi(e.target.checked)}
+              />
+              <span>Fill with AI ({expectedRacers} racers at start)</span>
+            </label>
+            <label className="field">
+              <span>Track seed (hex)</span>
+              <input
+                value={customSeed}
+                onChange={(e) => syncSeed(e.target.value)}
+                placeholder="Random if empty"
+                maxLength={8}
+              />
+            </label>
+          </>
         )}
 
         {useOnline && mySlot && !isHost && (

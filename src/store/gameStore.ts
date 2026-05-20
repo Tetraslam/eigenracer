@@ -27,8 +27,12 @@ interface GameStore {
   localPlayerId: string;
   remoteRacers: Map<string, RacerNetState>;
   netSendAccumulator: number;
+  customSeed: string;
+  isLoading: boolean;
+  playerBoosting: boolean;
 
   setPlayerName: (name: string) => void;
+  setCustomSeed: (seed: string) => void;
   setPlayerColor: (color: string) => void;
   setFillWithAi: (v: boolean) => void;
   setUseOnline: (v: boolean) => void;
@@ -123,8 +127,12 @@ export const useGameStore = create<GameStore>((set, get) => ({
   localPlayerId: 'local-player',
   remoteRacers: new Map(),
   netSendAccumulator: 0,
+  customSeed: '',
+  isLoading: false,
+  playerBoosting: false,
 
   setPlayerName: (name) => set({ playerName: name }),
+  setCustomSeed: (seed) => set({ customSeed: seed.toUpperCase().replace(/[^A-F0-9]/g, '').slice(0, 8) }),
   setPlayerColor: (color) => set({ playerColor: color }),
   setFillWithAi: (v) => get().syncFillWithAi(v),
 
@@ -194,7 +202,11 @@ export const useGameStore = create<GameStore>((set, get) => ({
         ? createOfflineLobby(playerName, playerColor, fillWithAi)
         : lobby;
 
-    const seed = activeLobby.worldSeed ?? undefined;
+    const { customSeed } = get();
+    const seed =
+      activeLobby.worldSeed ??
+      (customSeed ? parseInt(customSeed, 16) : undefined);
+    set({ isLoading: true });
     const world = generateWorld({ seed, maxRacers: 8 });
     if (activeLobby.settings.lapCount) world.lapCount = activeLobby.settings.lapCount;
 
@@ -214,6 +226,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
       lastRaceSeed: world.seed,
       remoteRacers: new Map(),
       netSendAccumulator: 0,
+      isLoading: false,
     });
   },
 
@@ -249,7 +262,11 @@ export const useGameStore = create<GameStore>((set, get) => ({
   startQuickRace: () => {
     const { playerName, playerColor, fillWithAi } = get();
     const lobby = createOfflineLobby(playerName, playerColor, fillWithAi);
-    const world = generateWorld({ maxRacers: 8 });
+    const { customSeed } = get();
+    const world = generateWorld({
+      seed: customSeed ? parseInt(customSeed, 16) : undefined,
+      maxRacers: 8,
+    });
     const racers = buildRacersFromLobby(lobby, world, 'local-player');
     const engine = new RaceEngine(world, racers, {
       lapCount: world.lapCount,
@@ -282,7 +299,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
         scene.createRacerMesh(racer.id, racer.color);
       }
     }
-    set({ scene });
+    set({ scene, isLoading: false });
   },
 
   tickRace: (dt) => {
@@ -354,7 +371,11 @@ export const useGameStore = create<GameStore>((set, get) => ({
     }
 
     if (player) {
-      scene.followRacer(player.position.x, player.position.y, player.position.z, player.rotation, dt);
+      const speed = Math.hypot(player.velocity.x, player.velocity.y, player.velocity.z);
+      scene.followRacer(player.position.x, player.position.y, player.position.z, player.rotation, dt, {
+        boosting: get().playerBoosting,
+        speed,
+      });
     }
 
     scene.render(dt);
@@ -368,6 +389,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
 
   setPlayerInput: (throttle, steer, boost) => {
     const { engine, raceSnapshot } = get();
+    set({ playerBoosting: boost });
     if (!engine || !raceSnapshot) return;
     const player = raceSnapshot.racers.find((r) => r.isPlayer);
     if (player) engine.setInput(player.id, { throttle, steer, boost });

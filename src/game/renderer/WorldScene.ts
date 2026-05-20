@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { GeneratedWorld, ObstaclePlacement, PropPlacement } from '../procgen/types';
 import { animateCelestials, buildCelestials } from './celestials';
 import { RacerTrails } from './RacerTrails';
+import { CameraShake } from './cameraShake';
 import { createComposer } from './postfx';
 import { createSkyDome } from './sky';
 import type { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -179,6 +180,7 @@ export class WorldScene {
   private celestialGroup: THREE.Group;
   private trails: RacerTrails;
   private composer: EffectComposer;
+  private cameraShake = new CameraShake();
   private racerMeshes = new Map<string, THREE.Group>();
   private racerColors = new Map<string, string>();
 
@@ -302,7 +304,17 @@ export class WorldScene {
     this.trails.update(id, x, y, z, speed);
   }
 
-  followRacer(x: number, y: number, z: number, rotation: number, dt: number): void {
+  followRacer(
+    x: number,
+    y: number,
+    z: number,
+    rotation: number,
+    dt: number,
+    opts?: { boosting?: boolean; speed?: number },
+  ): void {
+    if (opts?.boosting) this.cameraShake.add(0.12);
+    if ((opts?.speed ?? 0) > 50) this.cameraShake.add(0.02);
+
     const offset = new THREE.Vector3(
       -Math.sin(rotation) * 25,
       12,
@@ -311,6 +323,7 @@ export class WorldScene {
     const target = new THREE.Vector3(x, y, z).add(offset);
     this.camera.position.lerp(target, 1 - Math.pow(0.001, dt));
     this.camera.lookAt(x, y + 2, z);
+    this.cameraShake.apply(this.camera, dt);
   }
 
   resize(width: number, height: number): void {

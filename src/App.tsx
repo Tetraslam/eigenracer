@@ -4,6 +4,7 @@ import { MenuScreen } from '@/components/MenuScreen';
 import { LobbyScreen } from '@/components/LobbyScreen';
 import { RaceScreen } from '@/components/RaceScreen';
 import { ResultsScreen } from '@/components/ResultsScreen';
+import { LoadingOverlay } from '@/components/LoadingOverlay';
 import './App.css';
 
 export default function App() {
@@ -12,9 +13,11 @@ export default function App() {
   }
 
   const screen = useGameStore((s) => s.screen);
+  const isLoading = useGameStore((s) => s.isLoading);
 
   return (
     <div className="app">
+      {isLoading && <LoadingOverlay message="Building track…" />}
       {screen === 'menu' && <MenuScreen />}
       {screen === 'lobby' && <LobbyScreen />}
       {screen === 'race' && <RaceScreen />}

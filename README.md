@@ -15,7 +15,7 @@ Procedural interstellar racing — up to 8 racers, AI + multiplayer lobby, fully
 
 ```bash
 pnpm install
-pnpm dev              # client only (:5173)
+pnpm dev              # client only (:5173) — menu shows live procedural preview
 pnpm dev:server       # lobby server (:3847)
 pnpm dev:all          # both
 pnpm test             # unit tests
@@ -39,3 +39,4 @@ Join/create lobbies via WebSocket (`pnpm dev:server`). Live races sync human pos
 - `src/**/*.test.ts` — procgen determinism, world variety, race engine, offline lobby
 - `tests/visual/` — menu + in-race screenshot harness (`pnpm test:visual:update` to refresh baselines)
 - **Procgen harness**: open `/?harness=procgen` to orbit-camera preview worlds and cycle seeds
+- **Custom seeds**: optional 8-char hex seed on menu/lobby — share tracks with friends
