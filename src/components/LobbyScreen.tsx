@@ -6,7 +6,8 @@ export function LobbyScreen() {
   const {
     lobby,
     fillWithAi,
-    setFillWithAi,
+    syncFillWithAi,
+    useOnline,
     goToMenu,
     startRaceFromLobby,
   } = useGameStore();
@@ -23,7 +24,7 @@ export function LobbyScreen() {
         <button type="button" className="btn ghost" onClick={goToMenu}>
           ← Back
         </button>
-        <h2>Lobby {lobby.code}</h2>
+        <h2>Lobby {lobby.code} {useOnline && <span className="online-tag">ONLINE</span>}</h2>
         <span className="badge">{filled} / {MAX_RACERS} slots</span>
       </header>
 
@@ -53,7 +54,7 @@ export function LobbyScreen() {
           <input
             type="checkbox"
             checked={fillWithAi}
-            onChange={(e) => setFillWithAi(e.target.checked)}
+            onChange={(e) => syncFillWithAi(e.target.checked)}
           />
           <span>Fill with AI ({expectedRacers} racers at start)</span>
         </label>

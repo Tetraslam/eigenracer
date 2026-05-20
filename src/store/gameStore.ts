@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { generateWorld, type GeneratedWorld } from '@/game/procgen';
-import { createOfflineLobby } from '@/game/lobby/client';
+import { createOfflineLobby, type LobbyClient } from '@/game/lobby/client';
 import type { LobbyState } from '@/game/lobby/types';
 import { RaceEngine, computeAiInput, createAiName } from '@/game/racing';
 import type { RacerState, RaceSnapshot } from '@/game/racing';
@@ -19,12 +19,17 @@ interface GameStore {
   scene: WorldScene | null;
   fillWithAi: boolean;
   useOnline: boolean;
+  lobbyClient: LobbyClient | null;
   error: string | null;
 
   setPlayerName: (name: string) => void;
   setPlayerColor: (color: string) => void;
   setFillWithAi: (v: boolean) => void;
   setUseOnline: (v: boolean) => void;
+  setError: (msg: string | null) => void;
+  setLobbyClient: (client: LobbyClient | null) => void;
+  refreshOfflineLobby: () => void;
+  syncFillWithAi: (v: boolean) => void;
   goToMenu: () => void;
   startOfflineLobby: () => void;
   setLobby: (lobby: LobbyState) => void;
@@ -84,12 +89,33 @@ export const useGameStore = create<GameStore>((set, get) => ({
   scene: null,
   fillWithAi: true,
   useOnline: false,
+  lobbyClient: null,
   error: null,
 
   setPlayerName: (name) => set({ playerName: name }),
   setPlayerColor: (color) => set({ playerColor: color }),
-  setFillWithAi: (v) => set({ fillWithAi: v }),
+  setFillWithAi: (v) => get().syncFillWithAi(v),
+
+  syncFillWithAi: (v) => {
+    const { useOnline, lobbyClient } = get();
+    set({ fillWithAi: v });
+    if (useOnline && lobbyClient) {
+      lobbyClient.updateSettings({ fillWithAi: v });
+    } else {
+      get().refreshOfflineLobby();
+    }
+  },
+
+  setLobbyClient: (client) => set({ lobbyClient: client }),
   setUseOnline: (v) => set({ useOnline: v }),
+  setError: (msg) => set({ error: msg }),
+
+  refreshOfflineLobby: () => {
+    const { screen, lobby, useOnline, playerName, playerColor, fillWithAi } = get();
+    if (screen === 'lobby' && lobby && !useOnline) {
+      set({ lobby: createOfflineLobby(playerName, playerColor, fillWithAi) });
+    }
+  },
 
   goToMenu: () => {
     get().cleanupRace();
@@ -105,13 +131,19 @@ export const useGameStore = create<GameStore>((set, get) => ({
   setLobby: (lobby) => set({ lobby }),
 
   startRaceFromLobby: () => {
-    const { lobby } = get();
+    const { lobby, fillWithAi, playerName, playerColor, useOnline } = get();
     if (!lobby) return;
-    const seed = lobby.worldSeed ?? undefined;
-    const world = generateWorld({ seed, maxRacers: 8 });
-    if (lobby.settings.lapCount) world.lapCount = lobby.settings.lapCount;
 
-    const racers = buildRacersFromLobby(lobby, world);
+    const activeLobby =
+      !useOnline && lobby
+        ? createOfflineLobby(playerName, playerColor, fillWithAi)
+        : lobby;
+
+    const seed = activeLobby.worldSeed ?? undefined;
+    const world = generateWorld({ seed, maxRacers: 8 });
+    if (activeLobby.settings.lapCount) world.lapCount = activeLobby.settings.lapCount;
+
+    const racers = buildRacersFromLobby(activeLobby, world);
     const engine = new RaceEngine(world, racers, {
       lapCount: world.lapCount,
       maxRacers: 8,

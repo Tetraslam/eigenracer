@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import { useGameStore } from '@/store/gameStore';
+import { OnlineLobbyPanel } from './OnlineLobbyPanel';
 import './screens.css';
 
 const COLORS = ['#00f5ff', '#ff2d95', '#44ff88', '#ffcc44', '#ff4466', '#aa44ff', '#ff8844', '#ffffff'];
@@ -14,6 +16,7 @@ export function MenuScreen() {
     startQuickRace,
     startOfflineLobby,
   } = useGameStore();
+  const [showOnline, setShowOnline] = useState(false);
 
   return (
     <div className="screen menu-screen">
@@ -64,9 +67,15 @@ export function MenuScreen() {
             Quick Race
           </button>
           <button type="button" className="btn secondary" onClick={startOfflineLobby}>
-            Lobby
+            Local Lobby
           </button>
         </div>
+
+        <button type="button" className="btn secondary full" onClick={() => setShowOnline(true)}>
+          Online Multiplayer
+        </button>
+
+        {showOnline && <OnlineLobbyPanel onClose={() => setShowOnline(false)} />}
       </div>
 
       <footer className="menu-footer">

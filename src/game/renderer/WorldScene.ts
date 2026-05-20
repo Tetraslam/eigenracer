@@ -7,53 +7,58 @@ function hexColor(hex: string): THREE.Color {
 
 function buildTrackMesh(world: GeneratedWorld): THREE.Group {
   const group = new THREE.Group();
-  const points = world.points;
   const biome = world.biome;
+  const avgWidth = world.points.reduce((s, p) => s + p.width, 0) / world.points.length;
+
+  const curvePoints = world.points
+    .filter((_, i) => i % 3 === 0)
+    .map((p) => new THREE.Vector3(p.position.x, p.position.y, p.position.z));
+
+  if (curvePoints.length < 4) return group;
+
+  const curve = new THREE.CatmullRomCurve3(curvePoints, true, 'catmullrom', 0.4);
 
   const trackMat = new THREE.MeshStandardMaterial({
     color: hexColor(biome.track),
-    metalness: 0.4,
-    roughness: 0.35,
+    metalness: 0.55,
+    roughness: 0.25,
     emissive: hexColor(biome.trackEdge),
-    emissiveIntensity: 0.08,
+    emissiveIntensity: 0.12,
   });
+
+  const tube = new THREE.Mesh(
+    new THREE.TubeGeometry(curve, Math.min(world.points.length, 400), avgWidth * 0.35, 12, true),
+    trackMat,
+  );
+  tube.receiveShadow = true;
+  group.add(tube);
 
   const edgeMat = new THREE.MeshStandardMaterial({
     color: hexColor(biome.trackEdge),
     emissive: hexColor(biome.trackEdge),
-    emissiveIntensity: 0.6,
-    metalness: 0.8,
-    roughness: 0.2,
+    emissiveIntensity: 0.9,
+    metalness: 0.9,
+    roughness: 0.15,
   });
 
-  for (let i = 0; i < points.length; i += 2) {
-    const p = points[i]!;
+  const railCurve = curve.clone();
+  const railInner = new THREE.Mesh(
+    new THREE.TubeGeometry(railCurve, 200, 0.25, 6, true),
+    edgeMat,
+  );
+  group.add(railInner);
 
-    const geo = new THREE.BoxGeometry(p.width, 0.4, 4);
-    const mesh = new THREE.Mesh(geo, trackMat);
-    mesh.position.set(p.position.x, p.position.y, p.position.z);
-    const angle = Math.atan2(p.tangent.x, p.tangent.z);
-    mesh.rotation.y = angle;
-    mesh.rotation.z = p.banking;
-    group.add(mesh);
-
-    const edgeGeo = new THREE.BoxGeometry(0.15, 0.6, 4.2);
-    const left = new THREE.Mesh(edgeGeo, edgeMat);
-    const right = new THREE.Mesh(edgeGeo, edgeMat);
-    left.position.set(
-      p.position.x - p.normal.x * (p.width / 2),
-      p.position.y + 0.1,
-      p.position.z - p.normal.z * (p.width / 2),
-    );
-    right.position.set(
-      p.position.x + p.normal.x * (p.width / 2),
-      p.position.y + 0.1,
-      p.position.z + p.normal.z * (p.width / 2),
-    );
-    left.rotation.y = angle;
-    right.rotation.y = angle;
-    group.add(left, right);
-  }
+  const glowMat = new THREE.MeshBasicMaterial({
+    color: hexColor(biome.accent),
+    transparent: true,
+    opacity: 0.15,
+    blending: THREE.AdditiveBlending,
+  });
+  const glow = new THREE.Mesh(
+    new THREE.TubeGeometry(curve, 120, avgWidth * 0.55, 8, true),
+    glowMat,
+  );
+  group.add(glow);
 
   return group;
 }

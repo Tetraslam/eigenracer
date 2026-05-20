@@ -11,6 +11,7 @@ export class LobbyClient {
   constructor(private url: string) {}
 
   connect(): Promise<void> {
+    if (this.ws?.readyState === WebSocket.OPEN) return Promise.resolve();
     return new Promise((resolve, reject) => {
       try {
         this.ws = new WebSocket(this.url);

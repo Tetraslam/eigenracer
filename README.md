@@ -38,3 +38,4 @@ Join/create lobbies via WebSocket (`pnpm dev:server`). Client proxies `/ws` → 
 
 - `src/**/*.test.ts` — procgen determinism, world variety, race engine, offline lobby
 - `tests/visual/` — menu + in-race screenshot harness (`pnpm test:visual:update` to refresh baselines)
+- **Procgen harness**: open `/?harness=procgen` to orbit-camera preview worlds and cycle seeds
