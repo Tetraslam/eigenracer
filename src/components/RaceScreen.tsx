@@ -23,6 +23,7 @@ export function RaceScreen() {
     paused,
     cycleCameraMode,
     cameraMode,
+    ghostPlayback,
   } = useGameStore();
 
   useEffect(() => {
@@ -192,6 +193,10 @@ export function RaceScreen() {
 
         {snapshot?.phase === 'racing' && snapshot.elapsed < 0.6 && (
           <div className="go-flash">GO!</div>
+        )}
+
+        {ghostPlayback && snapshot?.phase === 'racing' && (
+          <span className="ghost-chip">Ghost active</span>
         )}
 
         <span className="camera-hint">Cam: {cameraMode} (C)</span>

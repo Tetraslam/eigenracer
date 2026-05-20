@@ -814,6 +814,21 @@
   width: 100%;
 }
 
+.ghost-chip {
+  position: absolute;
+  top: 5.5rem;
+  left: 1rem;
+  padding: 0.25rem 0.6rem;
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.75);
+  border: 1px solid rgba(0, 245, 255, 0.35);
+  border-radius: 4px;
+  background: rgba(0, 245, 255, 0.08);
+  pointer-events: none;
+}
+
 /* Results */
 .results-screen {
   justify-content: center;
