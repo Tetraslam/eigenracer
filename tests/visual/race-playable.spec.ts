@@ -8,8 +8,13 @@ test('quick race renders visible 3D scene with racers', async ({ page }) => {
   await page.getByRole('button', { name: /^quick race$/i }).click();
   await page.waitForSelector('.race-canvas', { timeout: 15_000 });
 
+  await expect(page.locator('.countdown')).toBeVisible({ timeout: 5_000 });
+  const gridRacers = page.locator('.lb-row');
+  await expect(gridRacers).toHaveCount(5, { timeout: 5_000 });
+
   // Countdown then racing — camera should frame the track
   await page.waitForTimeout(4500);
+  await expect(page.locator('.race-stats')).toBeVisible();
 
   const lit = await page.evaluate(() => {
     const canvas = document.querySelector('.race-canvas') as HTMLCanvasElement | null;

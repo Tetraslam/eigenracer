@@ -6,6 +6,7 @@ import { RacerTrails } from './RacerTrails';
 import { CameraShake } from './cameraShake';
 import { createComposer } from './postfx';
 import { createSkyDome } from './sky';
+import { computeChaseCamera, computeStartGridCamera } from './cameraFraming';
 import { computeTrackBounds } from './trackBounds';
 import type { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 
@@ -339,7 +340,19 @@ export class WorldScene {
     glow.rotation.x = Math.PI / 2;
     glow.position.y = 0.25;
 
-    group.add(fuselage, nose, wing, fin, cockpit, glow);
+    const pad = new THREE.Mesh(
+      new THREE.RingGeometry(1.8, 2.4, 24),
+      new THREE.MeshBasicMaterial({
+        color: c,
+        transparent: true,
+        opacity: isPlayer ? 0.9 : 0.55,
+        side: THREE.DoubleSide,
+      }),
+    );
+    pad.rotation.x = -Math.PI / 2;
+    pad.position.y = 0.05;
+
+    group.add(fuselage, nose, wing, fin, cockpit, glow, pad);
 
     if (isPlayer) {
       const beacon = new THREE.Mesh(
@@ -413,31 +426,25 @@ export class WorldScene {
     this.trails.update(id, x, y, z, speed);
   }
 
-  private cameraOffsets(): { back: number; up: number; lookAhead: number } {
-    const s = this.worldScale;
-    switch (this.cameraMode) {
-      case 'hood':
-        return { back: s * 0.07, up: s * 0.035, lookAhead: s * 0.09 };
-      case 'wide':
-        return { back: s * 0.42, up: s * 0.22, lookAhead: 0 };
-      default:
-        return { back: s * 0.24, up: s * 0.12, lookAhead: s * 0.03 };
-    }
+  /** Wide shot of the start grid so all racers are visible before GO. */
+  snapCameraToStartGrid(
+    racers: { position: { x: number; y: number; z: number } }[],
+  ): void {
+    const frame = computeStartGridCamera(
+      racers.map((r) => r.position),
+      this.worldScale,
+      this.trackBounds,
+    );
+    this.camera.position.set(frame.position.x, frame.position.y, frame.position.z);
+    this.camera.lookAt(frame.lookAt.x, frame.lookAt.y, frame.lookAt.z);
+    this.cameraSnapped = true;
   }
 
-  /** Instantly place camera behind the racer (countdown / race start). */
+  /** Instantly place camera behind the racer (race / chase). */
   snapCameraTo(x: number, y: number, z: number, rotation: number): void {
-    const { back, up, lookAhead } = this.cameraOffsets();
-    this.camera.position.set(
-      x - Math.sin(rotation) * back,
-      y + up,
-      z - Math.cos(rotation) * back,
-    );
-    this.camera.lookAt(
-      x + Math.sin(rotation) * lookAhead,
-      y + (this.cameraMode === 'hood' ? 1.5 : 2.5),
-      z + Math.cos(rotation) * lookAhead,
-    );
+    const frame = computeChaseCamera(x, y, z, rotation, this.worldScale, this.cameraMode);
+    this.camera.position.set(frame.position.x, frame.position.y, frame.position.z);
+    this.camera.lookAt(frame.lookAt.x, frame.lookAt.y, frame.lookAt.z);
     this.cameraSnapped = true;
   }
 
@@ -452,16 +459,8 @@ export class WorldScene {
     if (opts?.boosting) this.cameraShake.add(0.12);
     if ((opts?.speed ?? 0) > 50) this.cameraShake.add(0.02);
 
-    const { back, up, lookAhead } = this.cameraOffsets();
-    const offset = new THREE.Vector3(
-      -Math.sin(rotation) * back,
-      up,
-      -Math.cos(rotation) * back,
-    );
-    const target = new THREE.Vector3(x, y, z).add(offset);
-    const lx = x + Math.sin(rotation) * lookAhead;
-    const lz = z + Math.cos(rotation) * lookAhead;
-    const lookY = y + (this.cameraMode === 'hood' ? 1.5 : 2.5);
+    const frame = computeChaseCamera(x, y, z, rotation, this.worldScale, this.cameraMode);
+    const target = new THREE.Vector3(frame.position.x, frame.position.y, frame.position.z);
 
     if (opts?.snap || !this.cameraSnapped) {
       this.camera.position.copy(target);
@@ -471,7 +470,7 @@ export class WorldScene {
       this.camera.position.lerp(target, smooth);
     }
 
-    this.camera.lookAt(lx, lookY, lz);
+    this.camera.lookAt(frame.lookAt.x, frame.lookAt.y, frame.lookAt.z);
     this.cameraShake.apply(this.camera, dt);
   }
 

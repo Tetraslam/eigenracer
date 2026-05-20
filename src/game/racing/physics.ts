@@ -40,13 +40,13 @@ export function updateRacerPhysics(
   const point = track[idx]!;
   const biome = world.biome;
 
+  const speed = hypot3(racer.velocity);
   const targetRot = Math.atan2(point.tangent.x, point.tangent.z);
   let rotDiff = targetRot - racer.rotation;
   while (rotDiff > Math.PI) rotDiff -= Math.PI * 2;
   while (rotDiff < -Math.PI) rotDiff += Math.PI * 2;
-  racer.rotation += rotDiff * STEER_RATE * dt + input.steer * 2 * dt;
-
-  const speed = hypot3(racer.velocity);
+  const steerMul = speed < 25 ? 2.8 : 1.6;
+  racer.rotation += rotDiff * STEER_RATE * dt + input.steer * steerMul * dt;
   const maxSpd = MAX_SPEED * (input.boost && racer.boostEnergy > 0 ? BOOST_MULT : 1);
   const accel = input.throttle * TRACK_GRAVITY;
 
